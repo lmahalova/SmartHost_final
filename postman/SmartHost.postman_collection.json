@@ -1,0 +1,829 @@
+{
+  "info": {
+    "name": "SmartHost API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 Greeting",
+      "item": [
+        {
+          "name": "200 HTML greeting",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/greeting",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "greeting"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 CRUD (user A)",
+      "item": [
+        {
+          "name": "List own apartments (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List with filters (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments?city=Baku&perPage=1&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ],
+              "query": [
+                {
+                  "key": "city",
+                  "value": "Baku"
+                },
+                {
+                  "key": "perPage",
+                  "value": "1"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get apt_101 (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Balcony studio\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"studio\",\n  \"guests\": 2,\n  \"bedrooms\": 0,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
+            }
+          }
+        },
+        {
+          "name": "Update apt_101 (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sunny flat (renovated)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete apt_102 (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_102",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_102"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Authentication (401)",
+      "item": [
+        {
+          "name": "No token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Invalid token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer wrong-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Authorization",
+      "item": [
+        {
+          "name": "A reads B's apt_201 (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A updates B's apt_201 (404)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sunny flat (renovated)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
+            }
+          }
+        },
+        {
+          "name": "A deletes B's apt_201 (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201"
+              ]
+            }
+          }
+        },
+        {
+          "name": "B reads A's apt_101 (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-b-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            }
+          }
+        },
+        {
+          "name": "A uses ownerId filter for B (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments?ownerId=user-b",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ],
+              "query": [
+                {
+                  "key": "ownerId",
+                  "value": "user-b"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 Admin",
+      "item": [
+        {
+          "name": "Admin lists all (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin reads apt_101 (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin updates apt_201 (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Family house (admin edit)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin deletes apt_202 (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_202",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_202"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin filters by owner (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments?ownerId=user-b",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ],
+              "query": [
+                {
+                  "key": "ownerId",
+                  "value": "user-b"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 Validation and errors",
+      "item": [
+        {
+          "name": "Empty body (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Wrong types + unknown field (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"ab\",\n  \"city\": 5,\n  \"propertyType\": \"castle\",\n  \"guests\": \"3\",\n  \"bedrooms\": -1,\n  \"bathrooms\": true,\n  \"color\": \"red\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Read-only field ownerId (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Balcony studio\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"studio\",\n  \"guests\": 2,\n  \"bedrooms\": 0,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"balcony\"\n  ],\n  \"nightlyPrice\": 52.5,\n  \"ownerId\": \"user-b\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Broken JSON (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{oops"
+            }
+          }
+        },
+        {
+          "name": "Bad query param (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments?page=0&perPage=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "perPage",
+                  "value": "abc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Duplicate title (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Cosy studio by the Boulevard\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"studio\",\n  \"guests\": 2,\n  \"bedrooms\": 0,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
+            }
+          }
+        },
+        {
+          "name": "Non-existent id (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown route (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/nothing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "nothing"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH not allowed (405)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "DELETE on collection (405)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
