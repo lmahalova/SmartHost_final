@@ -26,6 +26,11 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 - In-memory storage with six predefined apartments.
 - Responsive HTML greeting page containing project information, contributors, API endpoints, and status.
 - Interactive API documentation through FastAPI Swagger UI.
+- Listing features aligned with the Kaggle
+  [Airbnb Rental Price Prediction](https://www.kaggle.com/competitions/rental-price-predict/data) dataset
+  (`property_type`, `room_type`, `accommodates`, `bedrooms`, `beds`, `bathrooms`, `amenities`,
+  `host_is_superhost`, `number_of_reviews`, `review_scores_rating`, `latitude`, `longitude`), so the
+  trained price model can use exactly what hosts enter. See `app/dataset_schema.py` and section 3 of `docs/API.md`.
 
 ## 3. Technologies Used
 
@@ -45,6 +50,7 @@ SmartHost_final/
 │   ├── __init__.py
 │   ├── auth.py
 │   ├── config.py
+│   ├── dataset_schema.py  # listing features = Kaggle dataset columns
 │   ├── errors.py
 │   ├── greeting.py
 │   ├── main.py
@@ -56,7 +62,7 @@ SmartHost_final/
 │   └── validation.py
 ├── frontend/              # React + Vite user interface
 │   ├── src/
-│   │   ├── components/    # ApartmentList, ApartmentForm, Estimator, EstimateResult, fields
+│   │   ├── components/    # ApartmentList, ApartmentForm, Estimator, EstimateResult, FeatureFields, fields
 │   │   ├── api.js         # REST client for the backend
 │   │   ├── App.jsx
 │   │   └── styles.css
@@ -64,6 +70,7 @@ SmartHost_final/
 │   ├── package.json
 │   └── vite.config.js
 ├── tests/
+│   ├── test_apartments.py
 │   └── test_estimates.py
 ├── docs/
 │   ├── API.md
@@ -199,9 +206,9 @@ All apartment endpoints require bearer-token authentication.
 | DELETE | `/api/v1/apartments/{apt_id}` | Delete an apartment |
 | GET | `/api/v1/apartments/{apt_id}/estimate` | Estimate the nightly price of a saved apartment (`?season=low\|mid\|high`) |
 | POST | `/api/v1/estimates` | Estimate a nightly price from apartment details (used for what-if analysis) |
-| GET | `/api/v1/options` | Public form options: property types, amenities, seasons, cities |
+| GET | `/api/v1/options` | Public form options: property types, room types, amenities, seasons, cities |
 
-The apartment listing endpoint supports pagination and filters including `page`, `perPage`, `city`, `propertyType`, `minGuests`, and `ownerId`.
+The apartment listing endpoint supports pagination and filters including `page`, `perPage`, `city`, `propertyType`, `roomType`, `minAccommodates`, and `ownerId`.
 
 ## 8. Example API Requests
 
@@ -230,11 +237,14 @@ curl -X POST http://127.0.0.1:8000/api/v1/apartments \
 -d '{
   "title": "Modern Apartment in Baku",
   "city": "Baku",
-  "propertyType": "apartment",
-  "guests": 4,
+  "propertyType": "Entire rental unit",
+  "roomType": "Entire home/apt",
+  "accommodates": 4,
   "bedrooms": 2,
+  "beds": 2,
   "bathrooms": 1,
-  "amenities": ["wifi", "kitchen"],
+  "amenities": ["Wifi", "Kitchen"],
+  "hostIsSuperhost": false,
   "description": "Comfortable apartment in the city center.",
   "nightlyPrice": 85
 }'
@@ -366,7 +376,11 @@ This is an educational prototype developed for Assignment 2.
 - Apartment records are stored in memory.
 - No external database is connected.
 - Price estimates come from a transparent baseline estimator (comparable listings plus per-feature adjustments) over
-  36 reference listings in `app/market_data.py`. It will be replaced by the ML model trained on the Kaggle dataset.
+  42 dataset-style reference listings in `app/market_data.py`. It will be replaced by the ML model trained on the
+  Kaggle dataset; the estimate response already contains `modelInput`, the listing keyed by dataset column name.
+- The allowed `property_type` and `amenities` values are the standard Inside Airbnb values. They should be checked
+  against `airbnb_train.csv` once it is downloaded, and the dataset's cities should be compared with the cities
+  SmartHost users enter.
 - The plain-language explanation is generated from a template. The LLM-based AI explanation is planned for future development.
 
 ## 14. Demonstration
