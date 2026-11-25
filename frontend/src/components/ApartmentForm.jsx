@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, apartmentPayload, api } from "../api.js";
-import { AmenityPicker, Field, Stepper, capitalize } from "./fields.jsx";
+import { ApiError, api } from "../api.js";
+import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment, validateFeatures } from "./FeatureFields.jsx";
+import { Field } from "./fields.jsx";
 
-const EMPTY = {
-  title: "", city: "", propertyType: "apartment", guests: 2, bedrooms: 1, bathrooms: 1,
-  amenities: ["wifi"], description: "", nightlyPrice: "",
-};
+const EMPTY = { title: "", description: "", nightlyPrice: "", ...FEATURE_DEFAULTS };
 
 // Mirrors the server rules in app/validation.py so users get instant feedback.
 // The server stays the source of truth: its field errors are shown too.
 function validate(f) {
-  const e = {};
+  const e = validateFeatures(f);
   const title = f.title.trim();
   if (title.length < 3) e.title = "Title must contain at least 3 characters.";
   else if (title.length > 100) e.title = "Title must contain at most 100 characters.";
-  const city = f.city.trim();
-  if (city.length < 2) e.city = "City must contain at least 2 characters.";
-  else if (city.length > 60) e.city = "City must contain at most 60 characters.";
   if (f.description.length > 500) e.description = "Description must contain at most 500 characters.";
   if (f.nightlyPrice !== "") {
     const p = Number(f.nightlyPrice);
@@ -29,7 +24,12 @@ export default function ApartmentForm({ token, options, apartment, onClose, onSa
   const editing = Boolean(apartment);
   const [form, setForm] = useState(() =>
     editing
-      ? { ...apartmentPayload(apartment), description: apartment.description || "", nightlyPrice: apartment.nightlyPrice ?? "" }
+      ? {
+          title: apartment.title,
+          description: apartment.description || "",
+          nightlyPrice: apartment.nightlyPrice ?? "",
+          ...featuresFromApartment(apartment),
+        }
       : EMPTY
   );
   const [errors, setErrors] = useState({});
@@ -44,23 +44,25 @@ export default function ApartmentForm({ token, options, apartment, onClose, onSa
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const set = (key) => (value) => {
+  const change = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
-  const onInput = (key) => (e) => set(key)(e.target.value);
+  const onInput = (key) => (e) => change(key, e.target.value);
 
   async function submit(e) {
     e.preventDefault();
     const clientErrors = validate(form);
     setErrors(clientErrors);
     setFormError("");
-    if (Object.keys(clientErrors).length) return;
+    if (Object.keys(clientErrors).length) {
+      setFormError("Please fix the highlighted fields.");
+      return;
+    }
 
     const payload = {
-      ...form,
       title: form.title.trim(),
-      city: form.city.trim(),
+      ...featurePayload(form),
       description: form.description.trim() || null,
       nightlyPrice: form.nightlyPrice === "" ? null : Number(form.nightlyPrice),
     };
@@ -84,9 +86,6 @@ export default function ApartmentForm({ token, options, apartment, onClose, onSa
     }
   }
 
-  const amenityOptions = options?.amenities || [];
-  const types = options?.propertyTypes || ["apartment", "studio", "house", "loft"];
-
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="modal" onSubmit={submit} noValidate aria-labelledby="apt-form-title">
@@ -103,35 +102,7 @@ export default function ApartmentForm({ token, options, apartment, onClose, onSa
               placeholder="e.g. Sunny flat near Fountain Square" maxLength={100} />
           </Field>
 
-          <div className="grid-2">
-            <Field label="City" htmlFor="f-city" error={errors.city}>
-              <input id="f-city" list="city-list" value={form.city} onChange={onInput("city")} placeholder="Baku" />
-              <datalist id="city-list">
-                {(options?.cities || []).map((c) => <option key={c} value={c} />)}
-              </datalist>
-            </Field>
-            <Field label="Property type" htmlFor="f-type" error={errors.propertyType}>
-              <select id="f-type" value={form.propertyType} onChange={onInput("propertyType")}>
-                {types.map((t) => <option key={t} value={t}>{capitalize(t)}</option>)}
-              </select>
-            </Field>
-          </div>
-
-          <div className="grid-3">
-            <Field label="Guests" error={errors.guests}>
-              <Stepper label="guests" value={form.guests} min={1} max={16} onChange={set("guests")} />
-            </Field>
-            <Field label="Bedrooms" error={errors.bedrooms}>
-              <Stepper label="bedrooms" value={form.bedrooms} min={0} max={10} onChange={set("bedrooms")} />
-            </Field>
-            <Field label="Bathrooms" error={errors.bathrooms}>
-              <Stepper label="bathrooms" value={form.bathrooms} min={1} max={10} onChange={set("bathrooms")} />
-            </Field>
-          </div>
-
-          <Field label="Amenities" error={errors.amenities}>
-            <AmenityPicker options={amenityOptions} value={form.amenities} onChange={set("amenities")} />
-          </Field>
+          <FeatureFields idPrefix="f" values={form} onChange={change} errors={errors} options={options} />
 
           <Field label="Current nightly price (USD)" htmlFor="f-price" error={errors.nightlyPrice}
             hint="Optional — leave empty if you have not set a price yet.">

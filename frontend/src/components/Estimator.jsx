@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apartmentPayload, api } from "../api.js";
 import EstimateResult from "./EstimateResult.jsx";
-import { AmenityPicker, Field, Segmented, Stepper, capitalize } from "./fields.jsx";
+import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment, validateFeatures } from "./FeatureFields.jsx";
+import { Field, Segmented, capitalize } from "./fields.jsx";
 
 const DEFAULTS = {
-  city: "Baku", propertyType: "apartment", guests: 2, bedrooms: 1, bathrooms: 1,
-  amenities: ["wifi", "kitchen"], season: "mid", nightlyPrice: "",
+  ...FEATURE_DEFAULTS, city: "Baku", amenities: ["Wifi", "Kitchen"], season: "mid", nightlyPrice: "",
 };
 
 const fromApartment = (apt) => ({
-  city: apt.city, propertyType: apt.propertyType, guests: apt.guests, bedrooms: apt.bedrooms,
-  bathrooms: apt.bathrooms, amenities: [...apt.amenities], season: "mid", nightlyPrice: apt.nightlyPrice ?? "",
+  ...featuresFromApartment(apt), season: "mid", nightlyPrice: apt.nightlyPrice ?? "",
 });
 
 const DEBOUNCE_MS = 350;
@@ -44,10 +43,11 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
 
   // Live estimate whenever an input changes.
   useEffect(() => {
-    if (features.city.trim().length < 2) {
+    const clientErrors = validateFeatures(features);
+    if (Object.keys(clientErrors).length) {
       requestId.current++; // ignore any request still in flight
       setLoading(false);
-      setError({ message: "Enter a city to get an estimate.", fields: { city: "City must contain at least 2 characters." } });
+      setError({ message: "Complete the highlighted fields to update the estimate.", fields: clientErrors });
       return;
     }
     const id = ++requestId.current;
@@ -55,8 +55,8 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
     const timer = setTimeout(async () => {
       try {
         const data = await api.estimate(user.token, {
-          ...features,
-          city: features.city.trim(),
+          ...featurePayload(features),
+          season: features.season,
           nightlyPrice: features.nightlyPrice === "" ? null : Number(features.nightlyPrice),
         });
         if (id !== requestId.current) return; // a newer request is on its way
@@ -72,7 +72,8 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
     return () => clearTimeout(timer);
   }, [features, user.token]);
 
-  const set = (key) => (value) => setFeatures((f) => ({ ...f, [key]: value }));
+  const change = (key, value) => setFeatures((f) => ({ ...f, [key]: value }));
+  const set = (key) => (value) => change(key, value);
   const tryAmenity = (a) => setFeatures((f) => (f.amenities.includes(a) ? f : { ...f, amenities: [...f.amenities, a] }));
   const changed = apartment && JSON.stringify(features) !== JSON.stringify(fromApartment(apartment));
 
@@ -91,7 +92,6 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
   }
 
   const fieldErr = error?.fields || {};
-  const types = options?.propertyTypes || ["apartment", "studio", "house", "loft"];
   const seasons = (options?.seasons || ["low", "mid", "high"]).map((s) => ({ value: s, label: capitalize(s) }));
 
   return (
@@ -115,34 +115,7 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
 
       <div className="estimator">
         <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate>
-          <div className="grid-2">
-            <Field label="City" htmlFor="e-city" error={fieldErr.city}>
-              <input id="e-city" list="e-city-list" value={features.city}
-                onChange={(e) => set("city")(e.target.value)} />
-              <datalist id="e-city-list">
-                {(options?.cities || []).map((c) => <option key={c} value={c} />)}
-              </datalist>
-            </Field>
-            <Field label="Property type" htmlFor="e-type" error={fieldErr.propertyType}>
-              <select id="e-type" value={features.propertyType} onChange={(e) => set("propertyType")(e.target.value)}>
-                {types.map((t) => <option key={t} value={t}>{capitalize(t)}</option>)}
-              </select>
-            </Field>
-          </div>
-          <div className="grid-3">
-            <Field label="Guests" error={fieldErr.guests}>
-              <Stepper label="guests" value={features.guests} min={1} max={16} onChange={set("guests")} />
-            </Field>
-            <Field label="Bedrooms" error={fieldErr.bedrooms}>
-              <Stepper label="bedrooms" value={features.bedrooms} min={0} max={10} onChange={set("bedrooms")} />
-            </Field>
-            <Field label="Bathrooms" error={fieldErr.bathrooms}>
-              <Stepper label="bathrooms" value={features.bathrooms} min={1} max={10} onChange={set("bathrooms")} />
-            </Field>
-          </div>
-          <Field label="Amenities" error={fieldErr.amenities}>
-            <AmenityPicker options={options?.amenities || []} value={features.amenities} onChange={set("amenities")} />
-          </Field>
+          <FeatureFields idPrefix="e" values={features} onChange={change} errors={fieldErr} options={options} />
           <Field label="Season">
             <Segmented label="Season" options={seasons} value={features.season} onChange={set("season")} />
           </Field>

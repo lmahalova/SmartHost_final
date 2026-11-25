@@ -108,7 +108,8 @@ export default function EstimateResult({ result, baseline, loading, onTryAmenity
               <div>
                 <strong>{c.title}</strong>
                 <p className="muted">
-                  {capitalize(c.propertyType)} · {c.guests} guests · {c.bedrooms} bd · {c.bathrooms} ba
+                  {c.propertyType} · {c.accommodates} guests · {c.bedrooms} bd · {c.beds} beds · {c.bathrooms} ba
+                  {c.reviewScoresRating != null && ` · ★ ${c.reviewScoresRating.toFixed(2)}`}
                 </p>
               </div>
               <div className="comp-right">
@@ -119,6 +120,21 @@ export default function EstimateResult({ result, baseline, loading, onTryAmenity
           ))}
         </ul>
       </div>
+
+      <details className="panel model-input">
+        <summary>Model input (Kaggle dataset columns)</summary>
+        <table>
+          <tbody>
+            {Object.entries(result.modelInput).map(([column, value]) => (
+              <tr key={column}>
+                <th><code>{column}</code></th>
+                <td>{value === null ? <span className="muted">not provided</span>
+                  : Array.isArray(value) ? value.join(", ") || "—" : String(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
 
       <p className="model-note">{result.model.note}</p>
     </div>

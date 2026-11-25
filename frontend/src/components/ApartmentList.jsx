@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formatPrice } from "../api.js";
 import ApartmentForm from "./ApartmentForm.jsx";
-import { capitalize } from "./fields.jsx";
+
+const NO_FILTERS = { city: "", roomType: "", propertyType: "" };
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const roomClass = (roomType) => (roomType || "").toLowerCase().split(" ")[0]; // entire | private | shared | hotel
 
 export default function ApartmentList({ user, options, onEstimate, notify }) {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [error, setError] = useState("");
-  const [filters, setFilters] = useState({ city: "", propertyType: "" });
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [cityInput, setCityInput] = useState("");
   const [editing, setEditing] = useState(null); // null | "new" | apartment
   const [confirmId, setConfirmId] = useState(null);
@@ -34,7 +37,7 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
     return () => clearTimeout(t);
   }, [cityInput]);
 
-  const clearFilters = () => { setCityInput(""); setFilters({ city: "", propertyType: "" }); };
+  const clearFilters = () => { setCityInput(""); setFilters(NO_FILTERS); };
 
   async function remove(apt) {
     try {
@@ -54,7 +57,7 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
   }
 
   const isAdmin = user.role === "Admin";
-  const filtered = filters.city || filters.propertyType;
+  const filtered = filters.city || filters.roomType || filters.propertyType;
 
   return (
     <section>
@@ -81,12 +84,20 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
           {(options?.cities || []).map((c) => <option key={c} value={c} />)}
         </datalist>
         <select
+          aria-label="Filter by room type"
+          value={filters.roomType}
+          onChange={(e) => setFilters((f) => ({ ...f, roomType: e.target.value }))}
+        >
+          <option value="">All room types</option>
+          {(options?.roomTypes || []).map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <select
           aria-label="Filter by property type"
           value={filters.propertyType}
           onChange={(e) => setFilters((f) => ({ ...f, propertyType: e.target.value }))}
         >
           <option value="">All property types</option>
-          {(options?.propertyTypes || []).map((t) => <option key={t} value={t}>{capitalize(t)}</option>)}
+          {(options?.propertyTypes || []).map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
         {filtered && (
           <button className="btn ghost small" onClick={clearFilters}>Clear filters</button>
@@ -120,16 +131,28 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
           {items.map((apt) => (
             <article key={apt.id} className="apt-card">
               <div className="apt-top">
-                <span className={"type-badge " + apt.propertyType}>{capitalize(apt.propertyType)}</span>
+                <span className={"type-badge " + roomClass(apt.roomType)}>{apt.roomType}</span>
                 {isAdmin && <span className="owner">owner: {apt.ownerId}</span>}
               </div>
               <h3>{apt.title}</h3>
-              <p className="muted loc">📍 {apt.city}</p>
+              <p className="muted loc">📍 {apt.city} · {apt.propertyType}</p>
               <ul className="facts">
-                <li>{apt.guests} guest{apt.guests === 1 ? "" : "s"}</li>
-                <li>{apt.bedrooms === 0 ? "Studio" : `${apt.bedrooms} bedroom${apt.bedrooms === 1 ? "" : "s"}`}</li>
-                <li>{apt.bathrooms} bath{apt.bathrooms === 1 ? "" : "s"}</li>
+                <li>{plural(apt.accommodates, "guest")}</li>
+                <li>{apt.bedrooms === 0 ? "Studio" : plural(apt.bedrooms, "bedroom")}</li>
+                <li>{plural(apt.beds, "bed")}</li>
+                <li>{plural(apt.bathrooms, "bath")}</li>
               </ul>
+              {(apt.hostIsSuperhost || apt.numberOfReviews > 0) && (
+                <p className="host-line">
+                  {apt.hostIsSuperhost && <span className="superhost">★ Superhost</span>}
+                  {apt.numberOfReviews > 0 && (
+                    <span className="muted">
+                      {apt.reviewScoresRating != null && `${apt.reviewScoresRating.toFixed(2)} · `}
+                      {plural(apt.numberOfReviews, "review")}
+                    </span>
+                  )}
+                </p>
+              )}
               {apt.amenities.length > 0 && (
                 <div className="mini-chips">
                   {apt.amenities.slice(0, 4).map((a) => (
