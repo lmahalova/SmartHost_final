@@ -191,6 +191,86 @@ Response `200`: `{"success": true, "message": "Apartment updated successfully.",
 
 ---
 
+### 4.7 `POST /api/v1/estimates` — estimate a nightly price
+Estimates a fair nightly price for apartment details that do not have to be saved. The frontend uses it for the
+price estimator and the live **what-if analysis** (each change in the form sends a new request).
+
+- **Headers:** `Authorization: Bearer <token>` (any role), `Content-Type: application/json`.
+- **Body:**
+
+| Field | Type | Rules |
+|---|---|---|
+| `city`, `propertyType`, `guests`, `bedrooms`, `bathrooms` | | **required**, same rules as the apartment object |
+| `amenities` | string[] | optional, same allowed values as the apartment object |
+| `season` | string | optional, `low` \| `mid` \| `high` (default `mid`) |
+| `nightlyPrice` | number \| null | optional, 1–10000. If sent, the response says whether it is fair. |
+
+- **Success `200`** — the estimate object:
+
+| Field | Meaning |
+|---|---|
+| `estimatedPrice`, `currency` | Fair nightly price (rounded, USD) |
+| `priceRange` | `{min, max}`, the fair price range |
+| `confidence` | `high` / `medium` / `low` (`low` = no market data for this city) |
+| `factors[]` | `{feature, label, impact}`, how much each feature adds (+) or removes (−), in USD |
+| `comparables[]` | the 5 most similar market listings with a `similarity` score (0–100) |
+| `suggestions[]` | up to 3 missing amenities with the biggest `estimatedIncrease` |
+| `summary` | plain-language explanation (placeholder until the LLM explanation is added) |
+| `currentPrice`, `priceStatus` | the sent `nightlyPrice` and `underpriced` / `fair` / `overpriced` (or `null`) |
+| `model` | name of the estimator in use (`baseline-comparables-v1`) |
+| `input` | the features that were used |
+
+- **Errors:** `401 UNAUTHORIZED`; `400 INVALID_JSON`; `400 VALIDATION_ERROR` (with `details`).
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/estimates \
+  -H "Authorization: Bearer user-a-token" -H "Content-Type: application/json" \
+  -d '{"city":"Baku","propertyType":"apartment","guests":4,"bedrooms":2,"bathrooms":1,"amenities":["wifi","kitchen"],"nightlyPrice":65}'
+```
+```json
+{
+  "success": true,
+  "message": "Price estimated successfully.",
+  "data": {
+    "estimatedPrice": 66.0, "currency": "USD", "priceRange": { "min": 59.0, "max": 73.0 },
+    "season": "mid", "confidence": "high",
+    "factors": [ { "feature": "city", "label": "Location (Baku)", "impact": 40.0 },
+                 { "feature": "bedrooms", "label": "2 bedroom(s)", "impact": 24.0 }, "…" ],
+    "comparables": [ { "id": "mkt_008", "title": "Central apartment in Baku", "nightlyPrice": 98.0, "similarity": 71, "…": "…" } ],
+    "suggestions": [ { "amenity": "pool", "label": "Pool", "estimatedIncrease": 22.0 }, "…" ],
+    "summary": "An apartment in Baku for 4 guest(s) is estimated at about $66 per night, …",
+    "currentPrice": 65.0, "priceStatus": "fair",
+    "model": { "name": "baseline-comparables-v1", "note": "…" },
+    "input": { "city": "Baku", "propertyType": "apartment", "guests": 4, "bedrooms": 2, "bathrooms": 1, "amenities": ["wifi", "kitchen"] }
+  }
+}
+```
+
+**How the baseline estimator works** (`app/pricing.py`). This stands in until the ML model trained on the Kaggle
+dataset is ready. An additive model gives each feature a value, and those values are the `factors`. The 5 most
+similar reference listings (`app/market_data.py`) are selected. Each one's price is adjusted for its feature
+differences from the requested apartment, and the adjusted prices are averaged, weighted by similarity. Finally a
+season multiplier is applied (low ×0.85, high ×1.2). The range width comes from how much the comparables disagree,
+between ±10% and ±35%.
+
+### 4.8 `GET /api/v1/apartments/{id}/estimate` — estimate a saved apartment
+- **Headers:** `Authorization: Bearer <token>`. **Path:** `id`. **Query:** optional `season` (`low` | `mid` | `high`).
+- Same ownership rules as `GET /apartments/{id}`: a regular user gets `404` for another user's apartment.
+- **Success `200`** — the estimate object (4.7) plus `apartmentId`. `currentPrice` / `priceStatus` compare the
+  apartment's saved `nightlyPrice` with the estimate.
+- **Errors:** `401`; `404 NOT_FOUND`; `400 VALIDATION_ERROR` (unknown query parameter or invalid `season`).
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "Authorization: Bearer user-a-token"
+```
+
+### 4.9 `GET /api/v1/options` — form options
+- **Auth:** none (contains no user data).
+- **Success `200`:** `data` = `{ propertyTypes[], amenities[{value,label}], seasons[], cities[], currency }`.
+  The frontend builds its select boxes and amenity chips from this, so they always match the server's validation rules.
+
+---
+
 ## 5. Status-code coverage
 
 | Status | Example request that triggers it |
@@ -203,6 +283,9 @@ Response `200`: `{"success": true, "message": "Apartment updated successfully.",
 | 404 | `GET /apartments/apt_999`; user A → `GET /apartments/apt_201` |
 | 405 | `PATCH /apartments/apt_101`; `DELETE /apartments` |
 | 409 | `POST` a title user A already has ("Cosy studio by the Boulevard") |
+| 200 | `POST /estimates` with valid features; `GET /apartments/apt_101/estimate` as user A |
+| 400 | `POST /estimates` with `{"season":"winter"}`; `GET /apartments/apt_101/estimate?foo=1` |
+| 404 | user A → `GET /apartments/apt_201/estimate` |
 
 ## 6. Mock data
 

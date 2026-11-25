@@ -824,6 +824,275 @@
           }
         }
       ]
+    },
+    {
+      "name": "7 Price estimates",
+      "item": [
+        {
+          "name": "Form options, public (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "options"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estimate from details (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "What-if: add a bedroom and a pool, high season (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 3,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"kitchen\",\n    \"pool\"\n  ],\n  \"nightlyPrice\": 65,\n  \"season\": \"high\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estimate without token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estimate with invalid fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"castle\",\n  \"guests\": 0,\n  \"bedrooms\": 1,\n  \"bathrooms\": 1,\n  \"season\": \"winter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estimate own apartment (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101",
+                "estimate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estimate own apartment, high season (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101/estimate?season=high",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101",
+                "estimate"
+              ],
+              "query": [
+                {
+                  "key": "season",
+                  "value": "high"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estimate another user's apartment (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201",
+                "estimate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin estimates any apartment (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201",
+                "estimate"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

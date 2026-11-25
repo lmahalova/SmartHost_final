@@ -48,10 +48,23 @@ SmartHost_final/
 │   ├── errors.py
 │   ├── greeting.py
 │   ├── main.py
+│   ├── market_data.py     # reference listings used for comparables
+│   ├── pricing.py         # baseline price estimator
 │   ├── responses.py
 │   ├── service.py
 │   ├── store.py
 │   └── validation.py
+├── frontend/              # React + Vite user interface
+│   ├── src/
+│   │   ├── components/    # ApartmentList, ApartmentForm, Estimator, EstimateResult, fields
+│   │   ├── api.js         # REST client for the backend
+│   │   ├── App.jsx
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── tests/
+│   └── test_estimates.py
 ├── docs/
 │   ├── API.md
 ├── postman/
@@ -121,6 +134,35 @@ http://127.0.0.1:8000
 - Swagger UI: http://127.0.0.1:8000/docs
 - OpenAPI specification: http://127.0.0.1:8000/openapi.json
 
+### Step 6 — Run the frontend
+
+Requires Node.js 18 or newer. Keep the backend running and, in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The Vite dev server forwards every `/api` request to the backend on
+`http://127.0.0.1:8000`. If your backend uses another address, set `SMARTHOST_API_URL`
+(for example `SMARTHOST_API_URL=http://127.0.0.1:8001 npm run dev`).
+
+The interface has two pages:
+
+- **Apartments**: list, filter, add, edit and delete apartments, with form validation that shows the server's field errors.
+  Switch between the mock users (User A, User B, Administrator) in the top-right corner.
+- **Price estimator**: shows the estimated nightly price, the fair range, why the price is what it is, similar listings and
+  amenity suggestions. Every change in the form updates the estimate (what-if analysis). When an apartment is opened
+  from its card, the page shows how much each change would add or remove, and the estimate can be saved as the
+  apartment's price with one click.
+
+### Step 7 — Run the tests
+
+```bash
+python -m pytest
+```
+
 ## 6. Authentication and Authorization
 
 The API uses predefined bearer tokens instead of real user accounts.
@@ -155,6 +197,9 @@ All apartment endpoints require bearer-token authentication.
 | POST | `/api/v1/apartments` | Create a new apartment |
 | PUT | `/api/v1/apartments/{apt_id}` | Replace an existing apartment |
 | DELETE | `/api/v1/apartments/{apt_id}` | Delete an apartment |
+| GET | `/api/v1/apartments/{apt_id}/estimate` | Estimate the nightly price of a saved apartment (`?season=low\|mid\|high`) |
+| POST | `/api/v1/estimates` | Estimate a nightly price from apartment details (used for what-if analysis) |
+| GET | `/api/v1/options` | Public form options: property types, amenities, seasons, cities |
 
 The apartment listing endpoint supports pagination and filters including `page`, `perPage`, `city`, `propertyType`, `minGuests`, and `ownerId`.
 
@@ -320,8 +365,9 @@ This is an educational prototype developed for Assignment 2.
 - Authentication is simulated using predefined tokens.
 - Apartment records are stored in memory.
 - No external database is connected.
-- Machine learning pricing functionality is not implemented in this assignment.
-- The AI assistant is planned for future development.
+- Price estimates come from a transparent baseline estimator (comparable listings plus per-feature adjustments) over
+  36 reference listings in `app/market_data.py`. It will be replaced by the ML model trained on the Kaggle dataset.
+- The plain-language explanation is generated from a template. The LLM-based AI explanation is planned for future development.
 
 ## 14. Demonstration
 
