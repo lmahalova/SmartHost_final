@@ -39,4 +39,7 @@ ENDPOINTS = [
     ("POST", "/api/v1/apartments", "Create an apartment owned by the caller."),
     ("PUT", "/api/v1/apartments/{id}", "Replace an existing apartment."),
     ("DELETE", "/api/v1/apartments/{id}", "Delete an apartment."),
+    ("GET", "/api/v1/apartments/{id}/estimate", "Estimate the nightly price of a saved apartment (optional ?season=low|mid|high)."),
+    ("POST", "/api/v1/estimates", "Estimate a nightly price from apartment details (what-if analysis)."),
+    ("GET", "/api/v1/options", "Form options: property types, amenities, seasons, cities (no token needed)."),
 ]

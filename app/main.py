@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import service
+from . import pricing, service
 from .auth import User, authenticate
 from .config import API_VERSION, PROJECT_NAME
 from .errors import ApiError
@@ -29,6 +29,13 @@ app = FastAPI(
 
 BODY_DOC = {"requestBody": {"required": True,
                             "content": {"application/json": {"schema": APARTMENT_BODY_SCHEMA}}}}
+
+_ESTIMATE_PROPS = {k: v for k, v in APARTMENT_BODY_SCHEMA["properties"].items()
+                   if k in pricing.ESTIMATE_FIELDS}
+_ESTIMATE_PROPS["season"] = {"type": "string", "enum": list(pricing.SEASONS), "default": "mid"}
+ESTIMATE_BODY_DOC = {"requestBody": {"required": True, "content": {"application/json": {"schema": {
+    "type": "object", "required": list(pricing.REQUIRED_ESTIMATE_FIELDS),
+    "additionalProperties": False, "properties": _ESTIMATE_PROPS}}}}}
 
 
 # ---------------------------------------------------------------- errors ----
@@ -109,3 +116,23 @@ async def update_apartment(apt_id: str, request: Request, user: User = Depends(c
 def delete_apartment(apt_id: str, user: User = Depends(current_user)):
     service.delete_apartment(user, apt_id)
     return JSONResponse(content=success_body("Apartment deleted successfully.", None))
+
+
+# ------------------------------------------------------------- estimates ----
+@app.get("/api/v1/options", tags=["estimates"])
+def form_options():
+    """Public: allowed property types, amenities, seasons and known cities (for the UI forms)."""
+    return JSONResponse(content=success_body("Form options retrieved successfully.",
+                                             pricing.form_options()))
+
+
+@app.post("/api/v1/estimates", tags=["estimates"], openapi_extra=ESTIMATE_BODY_DOC)
+async def create_estimate(request: Request, user: User = Depends(current_user)):
+    result = service.estimate_price(user, await request.body())
+    return JSONResponse(content=success_body("Price estimated successfully.", result))
+
+
+@app.get("/api/v1/apartments/{apt_id}/estimate", tags=["estimates"])
+def apartment_estimate(apt_id: str, request: Request, user: User = Depends(current_user)):
+    result = service.estimate_apartment(user, apt_id, dict(request.query_params))
+    return JSONResponse(content=success_body("Price estimated successfully.", result))

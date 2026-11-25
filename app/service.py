@@ -9,6 +9,7 @@ Authorization rules
 * 403 Forbidden is used when a regular user explicitly asks for another owner's
   data through the admin-only `ownerId` list filter.
 """
+from . import pricing
 from .auth import User
 from .errors import ApiError
 from .store import ApartmentStore, public_view
@@ -77,3 +78,32 @@ def update_apartment(user: User, apt_id: str, raw_body: bytes) -> dict:
 def delete_apartment(user: User, apt_id: str) -> None:
     _find_accessible(user, apt_id)
     store.delete(apt_id)
+
+
+# ------------------------------------------------------------ price estimates --
+ESTIMATE_QUERY_PARAMS = ("season",)
+
+
+def estimate_price(user: User, raw_body: bytes) -> dict:
+    """Estimate a price for apartment details that are not (yet) saved.
+
+    Used by the frontend form and the what-if analysis. Any authenticated user may call it.
+    """
+    features = pricing.validate_estimate_input(parse_json_body(raw_body))
+    return pricing.estimate(features)
+
+
+def estimate_apartment(user: User, apt_id: str, query: dict) -> dict:
+    """Estimate the price of a saved apartment and compare it with the owner's price."""
+    apt = _find_accessible(user, apt_id)          # same 404 rules as GET /apartments/{id}
+    unknown = [k for k in query if k not in ESTIMATE_QUERY_PARAMS]
+    if unknown:
+        raise ApiError("VALIDATION_ERROR", "The request contains invalid query parameters.",
+                       details=[{"field": k, "message": "Unknown query parameter. Allowed: season."}
+                                for k in unknown])
+    features = {k: apt[k] for k in pricing.FEATURE_FIELDS}
+    features["season"] = pricing.validate_season(query.get("season"))
+    features["nightlyPrice"] = apt.get("nightlyPrice")
+    result = pricing.estimate(features)
+    result["apartmentId"] = apt["id"]
+    return result
