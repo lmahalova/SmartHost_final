@@ -2,40 +2,67 @@
 
 Hand-written (instead of framework validation) so that every failure produces the
 assignment's error envelope with a clear, per-field message.
+
+The listing features (city, property type, room type, rooms, amenities, ...) follow
+the columns of the Kaggle Airbnb dataset used to train the price model; see
+app/dataset_schema.py. `validate_features` checks them and is shared by the
+apartment endpoints and the price-estimate endpoint.
 """
 import json
-from typing import Any, Optional
+from typing import Any
 
+from .dataset_schema import (AMENITIES, FEATURE_COLUMNS, FEATURE_DEFAULTS, PROPERTY_TYPES,
+                             REQUIRED_FEATURES, ROOM_TYPES)
 from .errors import ApiError
 
-PROPERTY_TYPES = ("apartment", "studio", "house", "loft")
-AMENITIES = ("wifi", "kitchen", "parking", "air_conditioning", "balcony",
-             "washer", "tv", "pool", "elevator", "sea_view")
-
-REQUIRED_FIELDS = ("title", "city", "propertyType", "guests", "bedrooms", "bathrooms")
-OPTIONAL_FIELDS = ("amenities", "description", "nightlyPrice")
+FEATURE_FIELDS = tuple(FEATURE_COLUMNS)
+REQUIRED_FIELDS = ("title",) + REQUIRED_FEATURES
+OPTIONAL_FIELDS = tuple(f for f in FEATURE_FIELDS if f not in REQUIRED_FEATURES) + ("description", "nightlyPrice")
 ALLOWED_FIELDS = REQUIRED_FIELDS + OPTIONAL_FIELDS
 READ_ONLY_FIELDS = ("id", "ownerId", "createdAt", "updatedAt")
 
-LIST_PARAMS = ("page", "perPage", "city", "propertyType", "minGuests", "ownerId")
+LIST_PARAMS = ("page", "perPage", "city", "propertyType", "roomType", "minAccommodates", "ownerId")
 MAX_PER_PAGE = 50
 
 # Used for the Swagger UI (/docs) request body documentation.
+FEATURE_PROPERTIES = {
+    "city": {"type": "string", "minLength": 2, "maxLength": 60, "example": "Baku",
+             "description": "Dataset column: city"},
+    "propertyType": {"type": "string", "enum": list(PROPERTY_TYPES), "example": "Entire rental unit",
+                     "description": "Dataset column: property_type"},
+    "roomType": {"type": "string", "enum": list(ROOM_TYPES), "example": "Entire home/apt",
+                 "description": "Dataset column: room_type"},
+    "accommodates": {"type": "integer", "minimum": 1, "maximum": 16, "example": 4,
+                     "description": "Dataset column: accommodates (number of guests)"},
+    "bedrooms": {"type": "integer", "minimum": 0, "maximum": 10, "example": 2,
+                 "description": "Dataset column: bedrooms"},
+    "beds": {"type": "integer", "minimum": 0, "maximum": 20, "example": 2,
+             "description": "Dataset column: beds"},
+    "bathrooms": {"type": "number", "minimum": 0, "maximum": 10, "multipleOf": 0.5, "example": 1.5,
+                  "description": "Dataset column: bathrooms (half baths allowed)"},
+    "amenities": {"type": "array", "items": {"type": "string", "enum": list(AMENITIES)},
+                  "description": "Dataset column: amenities"},
+    "hostIsSuperhost": {"type": "boolean", "default": False, "description": "Dataset column: host_is_superhost"},
+    "numberOfReviews": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0,
+                        "description": "Dataset column: number_of_reviews"},
+    "reviewScoresRating": {"type": "number", "minimum": 0, "maximum": 5, "nullable": True,
+                           "description": "Dataset column: review_scores_rating (0-5)"},
+    "latitude": {"type": "number", "minimum": -90, "maximum": 90, "nullable": True,
+                 "description": "Dataset column: latitude"},
+    "longitude": {"type": "number", "minimum": -180, "maximum": 180, "nullable": True,
+                  "description": "Dataset column: longitude"},
+}
 APARTMENT_BODY_SCHEMA = {
     "type": "object",
     "required": list(REQUIRED_FIELDS),
     "additionalProperties": False,
     "properties": {
-        "title": {"type": "string", "minLength": 3, "maxLength": 100, "example": "Sunny flat near Fountain Square"},
-        "city": {"type": "string", "minLength": 2, "maxLength": 60, "example": "Baku"},
-        "propertyType": {"type": "string", "enum": list(PROPERTY_TYPES)},
-        "guests": {"type": "integer", "minimum": 1, "maximum": 16, "example": 4},
-        "bedrooms": {"type": "integer", "minimum": 0, "maximum": 10, "example": 2},
-        "bathrooms": {"type": "integer", "minimum": 1, "maximum": 10, "example": 1},
-        "amenities": {"type": "array", "items": {"type": "string", "enum": list(AMENITIES)}},
+        "title": {"type": "string", "minLength": 3, "maxLength": 100, "example": "Sunny flat near Fountain Square",
+                  "description": "Dataset column: name"},
+        **FEATURE_PROPERTIES,
         "description": {"type": "string", "maxLength": 500},
         "nightlyPrice": {"type": "number", "minimum": 1, "maximum": 10000, "nullable": True,
-                         "description": "Owner's current nightly price in USD."},
+                         "description": "Owner's current nightly price in USD (dataset column: price)."},
     },
 }
 
@@ -61,6 +88,126 @@ def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def validate_features(body: dict, err, clean: dict) -> None:
+    """Validate the dataset feature fields of `body`.
+
+    Appends problems through `err(field, message)` and writes valid, normalised
+    values (with defaults for optional features) into `clean`.
+    """
+    # city
+    city = body.get("city")
+    if city is None:
+        err("city", "City is required and must contain at least 2 characters.")
+    elif not isinstance(city, str):
+        err("city", "City must be a string.")
+    elif len(city.strip()) < 2:
+        err("city", "City is required and must contain at least 2 characters.")
+    elif len(city.strip()) > 60:
+        err("city", "City must contain at most 60 characters.")
+    else:
+        clean["city"] = city.strip()
+
+    # categorical columns
+    for name, label, allowed in (("propertyType", "Property type", PROPERTY_TYPES),
+                                 ("roomType", "Room type", ROOM_TYPES)):
+        v = body.get(name)
+        if v is None:
+            err(name, f"{label} is required and must be one of: " + ", ".join(allowed) + ".")
+        elif not isinstance(v, str) or v not in allowed:
+            err(name, f"{label} must be one of: " + ", ".join(allowed) + ".")
+        else:
+            clean[name] = v
+
+    # integer columns
+    for name, label, lo, hi in (("accommodates", "Accommodates", 1, 16), ("bedrooms", "Bedrooms", 0, 10),
+                                ("beds", "Beds", 0, 20)):
+        v = body.get(name)
+        if v is None:
+            err(name, f"{label} is required and must be an integer between {lo} and {hi}.")
+        elif not _is_int(v):
+            err(name, f"{label} must be an integer.")
+        elif not lo <= v <= hi:
+            err(name, f"{label} must be between {lo} and {hi}.")
+        else:
+            clean[name] = v
+
+    # bathrooms: the dataset has half bathrooms (e.g. 1.5)
+    v = body.get("bathrooms")
+    if v is None:
+        err("bathrooms", "Bathrooms is required and must be a number between 0 and 10.")
+    elif not _is_number(v):
+        err("bathrooms", "Bathrooms must be a number.")
+    elif not 0 <= v <= 10:
+        err("bathrooms", "Bathrooms must be between 0 and 10.")
+    elif (v * 2) != int(v * 2):
+        err("bathrooms", "Bathrooms must be a whole or half number (e.g. 1 or 1.5).")
+    else:
+        clean["bathrooms"] = float(v)
+
+    # amenities (optional)
+    amenities = body.get("amenities")
+    if amenities is None:
+        clean["amenities"] = []
+    elif not isinstance(amenities, list):
+        err("amenities", "Amenities must be an array of strings.")
+    else:
+        bad = [a for a in amenities if not isinstance(a, str) or a not in AMENITIES]
+        if bad:
+            err("amenities", "Unsupported amenities: " + ", ".join(map(str, bad))
+                + ". Allowed: " + ", ".join(AMENITIES) + ".")
+        else:
+            clean["amenities"] = list(dict.fromkeys(amenities))  # drop duplicates, keep order
+
+    # host_is_superhost (optional)
+    v = body.get("hostIsSuperhost")
+    if v is None:
+        clean["hostIsSuperhost"] = FEATURE_DEFAULTS["hostIsSuperhost"]
+    elif not isinstance(v, bool):
+        err("hostIsSuperhost", "hostIsSuperhost must be true or false.")
+    else:
+        clean["hostIsSuperhost"] = v
+
+    # number_of_reviews (optional)
+    v = body.get("numberOfReviews")
+    if v is None:
+        clean["numberOfReviews"] = FEATURE_DEFAULTS["numberOfReviews"]
+    elif not _is_int(v):
+        err("numberOfReviews", "Number of reviews must be an integer.")
+    elif not 0 <= v <= 100000:
+        err("numberOfReviews", "Number of reviews must be between 0 and 100000.")
+    else:
+        clean["numberOfReviews"] = v
+
+    # optional numeric columns that may be null
+    for name, label, lo, hi in (("reviewScoresRating", "Review score rating", 0, 5),
+                                ("latitude", "Latitude", -90, 90), ("longitude", "Longitude", -180, 180)):
+        v = body.get(name)
+        if v is None:
+            clean[name] = None
+        elif not _is_number(v):
+            err(name, f"{label} must be a number.")
+        elif not lo <= v <= hi:
+            err(name, f"{label} must be between {lo} and {hi}.")
+        else:
+            clean[name] = round(float(v), 6 if name in ("latitude", "longitude") else 2)
+
+    if (body.get("latitude") is None) != (body.get("longitude") is None):
+        err("latitude" if body.get("latitude") is None else "longitude",
+            "Latitude and longitude must be sent together.")
+
+
+def validate_nightly_price(body: dict, err, clean: dict) -> None:
+    price = body.get("nightlyPrice")
+    if price is None:
+        clean["nightlyPrice"] = None
+    elif not _is_number(price):
+        err("nightlyPrice", "Nightly price must be a number.")
+    elif not 1 <= price <= 10000:
+        err("nightlyPrice", "Nightly price must be between 1 and 10000.")
+    else:
+        clean["nightlyPrice"] = round(float(price), 2)
+
+
 def validate_apartment(body: dict) -> dict:
     """Validate a full apartment payload (used for POST and PUT).
 
@@ -81,85 +228,39 @@ def validate_apartment(body: dict) -> dict:
 
     clean: dict = {}
 
-    def string_field(name, label, min_len, max_len, required=True):
-        if name not in body or body[name] is None:
-            if required:
-                err(name, f"{label} is required and must contain at least {min_len} characters.")
-            return
-        v = body[name]
-        if not isinstance(v, str):
-            err(name, f"{label} must be a string.")
-            return
-        v = v.strip()
-        if len(v) < min_len:
-            err(name, f"{label} is required and must contain at least {min_len} characters." if required
-                else f"{label} must contain at least {min_len} characters.")
-        elif len(v) > max_len:
-            err(name, f"{label} must contain at most {max_len} characters.")
-        else:
-            clean[name] = v
-
-    def int_field(name, label, lo, hi):
-        if name not in body or body[name] is None:
-            err(name, f"{label} is required and must be an integer between {lo} and {hi}.")
-            return
-        v = body[name]
-        if not _is_int(v):
-            err(name, f"{label} must be an integer.")
-        elif not lo <= v <= hi:
-            err(name, f"{label} must be between {lo} and {hi}.")
-        else:
-            clean[name] = v
-
-    string_field("title", "Title", 3, 100)
-    string_field("city", "City", 2, 60)
-
-    # propertyType
-    if body.get("propertyType") is None:
-        err("propertyType", "Property type is required and must be one of: " + ", ".join(PROPERTY_TYPES) + ".")
-    elif body["propertyType"] not in PROPERTY_TYPES or not isinstance(body["propertyType"], str):
-        err("propertyType", "Property type must be one of: " + ", ".join(PROPERTY_TYPES) + ".")
+    # title
+    title = body.get("title")
+    if title is None:
+        err("title", "Title is required and must contain at least 3 characters.")
+    elif not isinstance(title, str):
+        err("title", "Title must be a string.")
+    elif len(title.strip()) < 3:
+        err("title", "Title is required and must contain at least 3 characters.")
+    elif len(title.strip()) > 100:
+        err("title", "Title must contain at most 100 characters.")
     else:
-        clean["propertyType"] = body["propertyType"]
+        clean["title"] = title.strip()
 
-    int_field("guests", "Guests", 1, 16)
-    int_field("bedrooms", "Bedrooms", 0, 10)
-    int_field("bathrooms", "Bathrooms", 1, 10)
-
-    # amenities (optional)
-    amenities = body.get("amenities", [])
-    if amenities is None:
-        amenities = []
-    if not isinstance(amenities, list):
-        err("amenities", "Amenities must be an array of strings.")
-    else:
-        bad = [a for a in amenities if not isinstance(a, str) or a not in AMENITIES]
-        if bad:
-            err("amenities", "Unsupported amenities: " + ", ".join(map(str, bad))
-                + ". Allowed: " + ", ".join(AMENITIES) + ".")
-        else:
-            clean["amenities"] = list(dict.fromkeys(amenities))  # drop duplicates, keep order
+    validate_features(body, err, clean)
 
     # description (optional)
-    if body.get("description") is None:
+    desc = body.get("description")
+    if desc is None:
         clean["description"] = None
+    elif not isinstance(desc, str):
+        err("description", "Description must be a string.")
+    elif len(desc.strip()) > 500:
+        err("description", "Description must contain at most 500 characters.")
     else:
-        string_field("description", "Description", 0, 500, required=False)
+        clean["description"] = desc.strip() or None
 
-    # nightlyPrice (optional)
-    price = body.get("nightlyPrice")
-    if price is None:
-        clean["nightlyPrice"] = None
-    elif not _is_number(price):
-        err("nightlyPrice", "Nightly price must be a number.")
-    elif not 1 <= price <= 10000:
-        err("nightlyPrice", "Nightly price must be between 1 and 10000.")
-    else:
-        clean["nightlyPrice"] = round(float(price), 2)
+    validate_nightly_price(body, err, clean)
 
     if errors:
         raise ApiError("VALIDATION_ERROR", "The request contains invalid or missing fields.", details=errors)
-    return clean
+    # keep a stable field order in responses
+    order = ("title",) + FEATURE_FIELDS + ("description", "nightlyPrice")
+    return {k: clean[k] for k in order}
 
 
 def validate_list_params(params: dict) -> dict:
@@ -190,9 +291,10 @@ def validate_list_params(params: dict) -> dict:
     out = {
         "page": int_param("page", 1, 1, 1_000_000),
         "perPage": int_param("perPage", 10, 1, MAX_PER_PAGE),
-        "minGuests": int_param("minGuests", None, 1, 16),
+        "minAccommodates": int_param("minAccommodates", None, 1, 16),
         "city": None,
         "propertyType": None,
+        "roomType": None,
         "ownerId": None,
     }
 
@@ -201,11 +303,12 @@ def validate_list_params(params: dict) -> dict:
             err("city", "city must not be empty.")
         else:
             out["city"] = params["city"].strip()
-    if "propertyType" in params:
-        if params["propertyType"] not in PROPERTY_TYPES:
-            err("propertyType", "propertyType must be one of: " + ", ".join(PROPERTY_TYPES) + ".")
-        else:
-            out["propertyType"] = params["propertyType"]
+    for name, allowed in (("propertyType", PROPERTY_TYPES), ("roomType", ROOM_TYPES)):
+        if name in params:
+            if params[name] not in allowed:
+                err(name, f"{name} must be one of: " + ", ".join(allowed) + ".")
+            else:
+                out[name] = params[name]
     if "ownerId" in params:
         if not params["ownerId"].strip():
             err("ownerId", "ownerId must not be empty.")

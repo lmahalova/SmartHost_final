@@ -48,8 +48,10 @@ def list_apartments(user: User, query: dict):
         items = [a for a in items if a["city"].lower() == f["city"].lower()]
     if f["propertyType"]:
         items = [a for a in items if a["propertyType"] == f["propertyType"]]
-    if f["minGuests"]:
-        items = [a for a in items if a["guests"] >= f["minGuests"]]
+    if f["roomType"]:
+        items = [a for a in items if a["roomType"] == f["roomType"]]
+    if f["minAccommodates"]:
+        items = [a for a in items if a["accommodates"] >= f["minAccommodates"]]
 
     total = len(items)
     start = (f["page"] - 1) * f["perPage"]
