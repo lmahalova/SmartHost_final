@@ -10,24 +10,26 @@ export function Field({ label, error, hint, htmlFor, children }) {
   );
 }
 
-export function Stepper({ id, value, min, max, onChange, label }) {
-  const set = (v) => onChange(Math.min(max, Math.max(min, v)));
+export function Stepper({ id, value, min, max, step = 1, onChange, label }) {
+  // Snap to the step (e.g. 0.5 for bathrooms) and keep inside [min, max].
+  const set = (v) => onChange(Math.min(max, Math.max(min, Math.round(v / step) * step)));
   return (
     <div className="stepper" role="group" aria-label={label}>
-      <button type="button" onClick={() => set(value - 1)} disabled={value <= min} aria-label={`Decrease ${label}`}>−</button>
+      <button type="button" onClick={() => set(value - step)} disabled={value <= min} aria-label={`Decrease ${label}`}>−</button>
       <input
         id={id}
         type="number"
-        inputMode="numeric"
+        inputMode={step < 1 ? "decimal" : "numeric"}
         min={min}
         max={max}
+        step={step}
         value={value}
         onChange={(e) => {
-          const n = parseInt(e.target.value, 10);
+          const n = parseFloat(e.target.value);
           if (!Number.isNaN(n)) set(n);
         }}
       />
-      <button type="button" onClick={() => set(value + 1)} disabled={value >= max} aria-label={`Increase ${label}`}>+</button>
+      <button type="button" onClick={() => set(value + step)} disabled={value >= max} aria-label={`Increase ${label}`}>+</button>
     </div>
   );
 }

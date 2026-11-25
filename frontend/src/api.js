@@ -86,16 +86,23 @@ export const api = {
     request(`/apartments/${encodeURIComponent(id)}/estimate` + query({ season }), { token }).then((r) => r.data),
 };
 
-/** The writable apartment fields, in the shape PUT/POST expect. */
+/** The writable apartment fields, in the shape PUT/POST expect (features follow the dataset columns). */
 export function apartmentPayload(apt) {
   return {
     title: apt.title,
     city: apt.city,
     propertyType: apt.propertyType,
-    guests: apt.guests,
+    roomType: apt.roomType,
+    accommodates: apt.accommodates,
     bedrooms: apt.bedrooms,
+    beds: apt.beds,
     bathrooms: apt.bathrooms,
     amenities: apt.amenities || [],
+    hostIsSuperhost: Boolean(apt.hostIsSuperhost),
+    numberOfReviews: apt.numberOfReviews ?? 0,
+    reviewScoresRating: apt.reviewScoresRating ?? null,
+    latitude: apt.latitude ?? null,
+    longitude: apt.longitude ?? null,
     description: apt.description || null,
     nightlyPrice: apt.nightlyPrice ?? null,
   };
