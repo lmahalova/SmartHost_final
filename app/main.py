@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import pricing, service
 from .auth import User, authenticate
 from .config import API_VERSION, PROJECT_NAME
+from .dataset_schema import REQUIRED_FEATURES
 from .errors import ApiError
 from .greeting import render_greeting
 from .responses import error_body, success_body
@@ -34,7 +35,7 @@ _ESTIMATE_PROPS = {k: v for k, v in APARTMENT_BODY_SCHEMA["properties"].items()
                    if k in pricing.ESTIMATE_FIELDS}
 _ESTIMATE_PROPS["season"] = {"type": "string", "enum": list(pricing.SEASONS), "default": "mid"}
 ESTIMATE_BODY_DOC = {"requestBody": {"required": True, "content": {"application/json": {"schema": {
-    "type": "object", "required": list(pricing.REQUIRED_ESTIMATE_FIELDS),
+    "type": "object", "required": list(REQUIRED_FEATURES),
     "additionalProperties": False, "properties": _ESTIMATE_PROPS}}}}}
 
 

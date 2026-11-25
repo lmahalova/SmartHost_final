@@ -41,5 +41,5 @@ ENDPOINTS = [
     ("DELETE", "/api/v1/apartments/{id}", "Delete an apartment."),
     ("GET", "/api/v1/apartments/{id}/estimate", "Estimate the nightly price of a saved apartment (optional ?season=low|mid|high)."),
     ("POST", "/api/v1/estimates", "Estimate a nightly price from apartment details (what-if analysis)."),
-    ("GET", "/api/v1/options", "Form options: property types, amenities, seasons, cities (no token needed)."),
+    ("GET", "/api/v1/options", "Form options: property types, room types, amenities, seasons, cities (no token needed)."),
 ]

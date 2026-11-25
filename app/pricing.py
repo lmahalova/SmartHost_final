@@ -1,12 +1,13 @@
 """Baseline nightly-price estimator (FR-03, FR-04, FR-06, FR-07).
 
-Until the scikit-learn / XGBoost model trained on the Kaggle dataset is ready,
-SmartHost estimates prices with a transparent "comparables" approach that
-property appraisers also use:
+The input features are the columns of the Kaggle "Airbnb Rental Price
+Prediction" dataset (see app/dataset_schema.py). Until the scikit-learn /
+XGBoost model trained on that dataset is ready, SmartHost estimates prices with
+a transparent "comparables" approach that property appraisers also use:
 
-1. A simple additive model assigns a value to every feature (location, type,
-   rooms, capacity, amenities). These values are also the per-feature
-   explanation returned to the client ("factors").
+1. A simple additive model assigns a value to every feature (location, room
+   type, property type, rooms, capacity, amenities, host and review signals).
+   These values are also the per-feature explanation returned ("factors").
 2. The K most similar market listings are selected (comparable listings).
 3. Each comparable's real price is adjusted for the feature differences between
    it and the requested apartment, and the adjusted prices are averaged,
@@ -14,18 +15,20 @@ property appraisers also use:
 4. A season multiplier is applied and a price range is derived from how much
    the adjusted comparables disagree with each other.
 
-Everything here is framework independent. `estimate()` takes a validated
-feature dict and returns a plain dict, so it can later be replaced by a call
-to the trained ML model without touching the API layer.
+Everything here is framework independent. `estimate()` takes validated features
+and returns a plain dict; `result["modelInput"]` is the same listing as a
+dataset row, so swapping in the trained model only means replacing the
+computation, not the API.
 """
 import math
 from typing import Optional
 
+from .dataset_schema import AMENITIES, PROPERTY_TYPES, ROOM_TYPES, to_dataset_row
 from .errors import ApiError
 from .market_data import MARKET_LISTINGS
-from .validation import AMENITIES, PROPERTY_TYPES
+from .validation import FEATURE_FIELDS, validate_features, validate_nightly_price
 
-MODEL_NAME = "baseline-comparables-v1"
+MODEL_NAME = "baseline-comparables-v2"
 CURRENCY = "USD"
 COMPARABLE_COUNT = 5
 
@@ -33,30 +36,37 @@ COMPARABLE_COUNT = 5
 CITY_BASE = {"Baku": 40.0, "Gabala": 34.0, "Quba": 30.0, "Shamakhi": 30.0,
              "Sheki": 28.0, "Ganja": 26.0, "Lankaran": 25.0}
 UNKNOWN_CITY_BASE = 30.0
-TYPE_ADJUSTMENT = {"apartment": 0.0, "studio": -6.0, "house": 12.0, "loft": 8.0}
+ROOM_TYPE_ADJUSTMENT = {"Entire home/apt": 0.0, "Private room": -15.0,
+                        "Shared room": -25.0, "Hotel room": -5.0}
+PROPERTY_TYPE_ADJUSTMENT = {
+    "Entire rental unit": 0.0, "Entire home": 8.0, "Entire condo": 4.0, "Entire serviced apartment": 6.0,
+    "Entire loft": 8.0, "Entire townhouse": 8.0, "Entire guest suite": -2.0, "Entire guesthouse": 2.0,
+    "Entire villa": 25.0, "Entire cottage": 6.0,
+    "Private room in rental unit": 0.0, "Private room in home": 2.0, "Private room in condo": 2.0,
+    "Private room in bed and breakfast": 4.0,
+    "Shared room in rental unit": 0.0, "Shared room in hostel": -4.0,
+    "Room in hotel": 0.0, "Room in boutique hotel": 6.0, "Room in aparthotel": 3.0,
+}
 PER_BEDROOM = 12.0
-PER_EXTRA_BATHROOM = 7.0         # every bathroom after the first
+PER_EXTRA_BATHROOM = 7.0         # every bathroom after the first (half baths count half)
 PER_EXTRA_GUEST = 3.0            # every guest after the second
-AMENITY_PREMIUM = {"wifi": 2.0, "kitchen": 4.0, "parking": 4.0, "air_conditioning": 5.0,
-                   "balcony": 3.0, "washer": 3.0, "tv": 2.0, "pool": 22.0,
-                   "elevator": 2.0, "sea_view": 15.0}
-AMENITY_LABELS = {"wifi": "Wi-Fi", "kitchen": "Kitchen", "parking": "Parking",
-                  "air_conditioning": "Air conditioning", "balcony": "Balcony",
-                  "washer": "Washer", "tv": "TV", "pool": "Pool",
-                  "elevator": "Elevator", "sea_view": "Sea view"}
+PER_EXTRA_BED = 2.0              # beds beyond one per bedroom
+SUPERHOST_PREMIUM = 4.0
+RATING_PER_POINT = 12.0          # relative to an average rating of 4.5
+AVERAGE_RATING = 4.5
+AMENITY_PREMIUM = {
+    "Wifi": 2.0, "Kitchen": 4.0, "Air conditioning": 5.0, "Heating": 2.0, "Washer": 3.0, "Dryer": 2.0,
+    "TV": 2.0, "Free parking on premises": 4.0, "Pool": 22.0, "Hot tub": 12.0, "Elevator": 2.0,
+    "Gym": 6.0, "Dedicated workspace": 3.0, "Self check-in": 2.0, "Patio or balcony": 3.0,
+    "Waterfront": 15.0,
+}
 SEASONS = {"low": 0.85, "mid": 1.0, "high": 1.2}
 DEFAULT_SEASON = "mid"
 
-FEATURE_FIELDS = ("city", "propertyType", "guests", "bedrooms", "bathrooms", "amenities")
 ESTIMATE_FIELDS = FEATURE_FIELDS + ("season", "nightlyPrice")
-REQUIRED_ESTIMATE_FIELDS = ("city", "propertyType", "guests", "bedrooms", "bathrooms")
 
 
 # --------------------------------------------------------------- validation --
-def _is_int(v) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool)
-
-
 def _canonical_city(city: str) -> Optional[str]:
     for known in CITY_BASE:
         if known.lower() == city.lower():
@@ -75,7 +85,7 @@ def validate_season(value) -> str:
 
 
 def validate_estimate_input(body: dict) -> dict:
-    """Validate the body of POST /estimates; same rules as the apartment fields."""
+    """Validate the body of POST /estimates: dataset features + optional season and current price."""
     errors = []
 
     def err(field, message):
@@ -84,62 +94,15 @@ def validate_estimate_input(body: dict) -> dict:
     for key in body:
         if key not in ESTIMATE_FIELDS:
             err(key, "Unknown field. Allowed fields: " + ", ".join(ESTIMATE_FIELDS) + ".")
-    for key in REQUIRED_ESTIMATE_FIELDS:
-        if body.get(key) is None:
-            err(key, "This field is required.")
 
     clean: dict = {}
-    city = body.get("city")
-    if city is not None:
-        if not isinstance(city, str) or not 2 <= len(city.strip()) <= 60:
-            err("city", "City must be a string of 2 to 60 characters.")
-        else:
-            clean["city"] = city.strip()
-
-    ptype = body.get("propertyType")
-    if ptype is not None:
-        if ptype not in PROPERTY_TYPES:
-            err("propertyType", "Property type must be one of: " + ", ".join(PROPERTY_TYPES) + ".")
-        else:
-            clean["propertyType"] = ptype
-
-    for name, label, lo, hi in (("guests", "Guests", 1, 16), ("bedrooms", "Bedrooms", 0, 10),
-                                ("bathrooms", "Bathrooms", 1, 10)):
-        v = body.get(name)
-        if v is None:
-            continue
-        if not _is_int(v):
-            err(name, f"{label} must be an integer.")
-        elif not lo <= v <= hi:
-            err(name, f"{label} must be between {lo} and {hi}.")
-        else:
-            clean[name] = v
-
-    amenities = body.get("amenities") or []
-    if not isinstance(amenities, list):
-        err("amenities", "Amenities must be an array of strings.")
-    else:
-        bad = [a for a in amenities if not isinstance(a, str) or a not in AMENITIES]
-        if bad:
-            err("amenities", "Unsupported amenities: " + ", ".join(map(str, bad))
-                + ". Allowed: " + ", ".join(AMENITIES) + ".")
-        else:
-            clean["amenities"] = list(dict.fromkeys(amenities))
+    validate_features(body, err, clean)
+    validate_nightly_price(body, err, clean)
 
     season = body.get("season")
     if season is not None and (not isinstance(season, str) or season not in SEASONS):
         err("season", "Season must be one of: " + ", ".join(SEASONS) + ".")
     clean["season"] = season if season in SEASONS else DEFAULT_SEASON
-
-    price = body.get("nightlyPrice")
-    if price is None:
-        clean["nightlyPrice"] = None
-    elif isinstance(price, bool) or not isinstance(price, (int, float)):
-        err("nightlyPrice", "Nightly price must be a number.")
-    elif not 1 <= price <= 10000:
-        err("nightlyPrice", "Nightly price must be between 1 and 10000.")
-    else:
-        clean["nightlyPrice"] = round(float(price), 2)
 
     if errors:
         raise ApiError("VALIDATION_ERROR", "The request contains invalid or missing fields.", details=errors)
@@ -147,21 +110,38 @@ def validate_estimate_input(body: dict) -> dict:
 
 
 # -------------------------------------------------------------------- model --
+def _plural(n, word):
+    n = int(n) if float(n).is_integer() else n
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def _feature_values(f: dict) -> list:
     """Additive model: one (feature, label, value) entry per contributing feature."""
     city = _canonical_city(f["city"])
-    parts = [("city", f"Location ({city or f['city']})",
-              CITY_BASE[city] if city else UNKNOWN_CITY_BASE),
-             ("propertyType", f"Property type ({f['propertyType']})", TYPE_ADJUSTMENT[f["propertyType"]])]
+    parts = [
+        ("city", f"Location ({city or f['city']})", CITY_BASE[city] if city else UNKNOWN_CITY_BASE),
+        ("roomType", f"Room type ({f['roomType']})", ROOM_TYPE_ADJUSTMENT[f["roomType"]]),
+        ("propertyType", f"Property type ({f['propertyType']})", PROPERTY_TYPE_ADJUSTMENT[f["propertyType"]]),
+    ]
     if f["bedrooms"]:
-        parts.append(("bedrooms", f"{f['bedrooms']} bedroom(s)", PER_BEDROOM * f["bedrooms"]))
+        parts.append(("bedrooms", _plural(f["bedrooms"], "bedroom"), PER_BEDROOM * f["bedrooms"]))
     if f["bathrooms"] > 1:
-        parts.append(("bathrooms", f"{f['bathrooms']} bathrooms",
+        parts.append(("bathrooms", _plural(f["bathrooms"], "bathroom"),
                       PER_EXTRA_BATHROOM * (f["bathrooms"] - 1)))
-    if f["guests"] > 2:
-        parts.append(("guests", f"Room for {f['guests']} guests", PER_EXTRA_GUEST * (f["guests"] - 2)))
+    if f["accommodates"] > 2:
+        parts.append(("accommodates", f"Accommodates {f['accommodates']} guests",
+                      PER_EXTRA_GUEST * (f["accommodates"] - 2)))
+    extra_beds = f["beds"] - max(f["bedrooms"], 1)
+    if extra_beds > 0:
+        parts.append(("beds", _plural(f["beds"], "bed"), PER_EXTRA_BED * extra_beds))
     for a in f.get("amenities", []):
-        parts.append((f"amenity:{a}", AMENITY_LABELS[a], AMENITY_PREMIUM[a]))
+        parts.append((f"amenity:{a}", a, AMENITY_PREMIUM[a]))
+    if f.get("hostIsSuperhost"):
+        parts.append(("hostIsSuperhost", "Superhost", SUPERHOST_PREMIUM))
+    rating = f.get("reviewScoresRating")
+    if rating is not None and f.get("numberOfReviews", 0) > 0:
+        parts.append(("reviewScoresRating", f"Guest rating {rating:g}/5",
+                      RATING_PER_POINT * (rating - AVERAGE_RATING)))
     return parts
 
 
@@ -170,13 +150,15 @@ def _model_value(f: dict) -> float:
 
 
 def _distance(f: dict, listing: dict) -> float:
-    """Smaller is more similar. City and property type dominate."""
+    """Smaller is more similar. City and room type dominate."""
     a, b = set(f.get("amenities", [])), set(listing["amenities"])
     jaccard = len(a & b) / len(a | b) if a | b else 1.0
     return ((0.0 if f["city"].lower() == listing["city"].lower() else 3.0)
-            + (0.0 if f["propertyType"] == listing["propertyType"] else 1.5)
-            + 0.3 * abs(f["guests"] - listing["guests"])
+            + (0.0 if f["roomType"] == listing["roomType"] else 2.0)
+            + (0.0 if f["propertyType"] == listing["propertyType"] else 0.8)
+            + 0.3 * abs(f["accommodates"] - listing["accommodates"])
             + 0.8 * abs(f["bedrooms"] - listing["bedrooms"])
+            + 0.2 * abs(f["beds"] - listing["beds"])
             + 0.5 * abs(f["bathrooms"] - listing["bathrooms"])
             + 1.0 * (1.0 - jaccard))
 
@@ -192,14 +174,11 @@ def estimate(features: dict) -> dict:
     model_value = _model_value(features)
 
     ranked = sorted(MARKET_LISTINGS, key=lambda l: (_distance(features, l), l["id"]))[:COMPARABLE_COUNT]
-    weights, adjusted = [], []
-    comparables = []
+    weights, adjusted, comparables = [], [], []
     for listing in ranked:
         d = _distance(features, listing)
-        w = 1.0 / (1.0 + d)
-        adj = listing["nightlyPrice"] + model_value - _model_value(listing)
-        weights.append(w)
-        adjusted.append(max(adj, 5.0))
+        weights.append(1.0 / (1.0 + d))
+        adjusted.append(max(listing["nightlyPrice"] + model_value - _model_value(listing), 5.0))
         comparables.append({**listing, "amenities": list(listing["amenities"]),
                             "similarity": round(100.0 / (1.0 + d / 4.0))})
 
@@ -224,8 +203,7 @@ def estimate(features: dict) -> dict:
 
     owned = set(features.get("amenities", []))
     suggestions = sorted(
-        ({"amenity": a, "label": AMENITY_LABELS[a],
-          "estimatedIncrease": _money(AMENITY_PREMIUM[a] * multiplier)}
+        ({"amenity": a, "label": a, "estimatedIncrease": _money(AMENITY_PREMIUM[a] * multiplier)}
          for a in AMENITIES if a not in owned),
         key=lambda s: (-s["estimatedIncrease"], s["amenity"]))[:3]
 
@@ -238,7 +216,8 @@ def estimate(features: dict) -> dict:
     else:
         confidence = "medium"
 
-    result = {
+    current = features.get("nightlyPrice")
+    return {
         "estimatedPrice": _money(price),
         "currency": CURRENCY,
         "priceRange": price_range,
@@ -250,14 +229,12 @@ def estimate(features: dict) -> dict:
         "summary": _summary(features, price, factors, len(comparables), city_known),
         "model": {"name": MODEL_NAME,
                   "note": "Baseline estimator based on comparable listings; will be replaced by "
-                          "the ML model trained on the Kaggle dataset."},
-        "input": {k: features[k] for k in FEATURE_FIELDS},
+                          "the ML model trained on the Kaggle Airbnb dataset."},
+        "input": {k: features.get(k) for k in FEATURE_FIELDS},
+        "modelInput": to_dataset_row(features),
+        "currentPrice": current,
+        "priceStatus": _price_status(current, price_range),
     }
-
-    current = features.get("nightlyPrice")
-    result["currentPrice"] = current
-    result["priceStatus"] = _price_status(current, price_range)
-    return result
 
 
 def _price_status(current: Optional[float], price_range: dict) -> Optional[str]:
@@ -274,15 +251,15 @@ def _summary(features: dict, price: float, factors: list, n_comps: int, city_kno
     """Plain-language explanation (placeholder for the LLM explanation, FR-05)."""
     drivers = sorted((f for f in factors if f["feature"] not in ("city", "market")),
                      key=lambda f: -abs(f["impact"]))
-    up = [f["label"].lower() for f in drivers if f["impact"] > 0][:2]
-    down = [f["label"].lower() for f in drivers if f["impact"] < 0][:1]
-    article = "An" if features["propertyType"][0] in "aeiou" else "A"
-    text = (f"{article} {features['propertyType']} in {features['city']} for {features['guests']} guest(s) "
-            f"is estimated at about ${round(price)} per night, based on {n_comps} comparable listings.")
+    up = [f["label"] for f in drivers if f["impact"] > 0][:2]
+    down = [f["label"] for f in drivers if f["impact"] < 0][:1]
+    text = (f"{features['propertyType']} ({features['roomType']}) in {features['city']} for "
+            f"{_plural(features['accommodates'], 'guest')}: estimated at about ${round(price)} per night, "
+            f"based on {n_comps} comparable listings.")
     if up:
-        text += " The price is pushed up mostly by " + " and ".join(up) + "."
+        text += " The price is pushed up mostly by: " + ", ".join(up) + "."
     if down:
-        text += " It is held back by " + down[0] + "."
+        text += " It is held back by: " + down[0] + "."
     if not city_known:
         text += (" We have no market data for this city yet, so the estimate relies on listings "
                  "from other cities and is less reliable.")
@@ -290,10 +267,11 @@ def _summary(features: dict, price: float, factors: list, n_comps: int, city_kno
 
 
 def form_options() -> dict:
-    """Values the frontend needs to build the apartment / estimate forms."""
+    """Values the frontend needs to build the apartment / estimate forms (dataset values)."""
     return {
         "propertyTypes": list(PROPERTY_TYPES),
-        "amenities": [{"value": a, "label": AMENITY_LABELS[a]} for a in AMENITIES],
+        "roomTypes": list(ROOM_TYPES),
+        "amenities": [{"value": a, "label": a} for a in AMENITIES],
         "seasons": list(SEASONS),
         "cities": sorted(CITY_BASE),
         "currency": CURRENCY,
