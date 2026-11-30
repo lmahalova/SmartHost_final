@@ -7,24 +7,42 @@ All JSON responses use the envelope described below. Mock data lives in memory a
 
 ## 1. Authentication & authorization
 
-Send one of the predefined tokens on every `/apartments` request:
+Register or log in (section 4.0) to get a **bearer token**, then send it on every protected request:
 
 ```http
-Authorization: Bearer user-a-token
+Authorization: Bearer <token>
 ```
 
-| Role | Token | `ownerId` | Permissions |
+**Roles**
+
+| Role | Who | Apartments | Price estimates |
 |---|---|---|---|
-| Regular user A | `user-a-token` | `user-a` | Manages only own apartments |
-| Regular user B | `user-b-token` | `user-b` | Manages only own apartments |
-| Administrator | `admin-token` | `admin` | Reads, updates, deletes **all** apartments |
+| `host` | Property owner | Sees and **creates / updates / deletes only their own** apartments | Own apartments + free-form estimator (`POST /estimates`) |
+| `user` | Guest browsing listings | Sees **all** apartments, read-only; any create / update / delete → `403` | Estimated price of any apartment (`GET /apartments/{id}/estimate`); no free-form estimator (`403`) |
+| `admin` | Administrator | Sees and changes **all** apartments | Everything |
 
-`GET /api/v1/greeting` is public (so it opens in a browser).
+Anyone can register as `host` or `user`; `admin` cannot be registered.
 
-**Design decision — 404 instead of 403 for other users' apartments.** When a regular user requests, updates or
-deletes an apartment owned by someone else, the API returns `404 Not Found` with the same message as for an id that
-does not exist. This avoids leaking which ids exist. `403 Forbidden` is used only when a regular user explicitly
-requests another owner's data through the admin-only `ownerId` list filter.
+**Demo accounts** (seeded on every start, password `demo1234`). Their predefined tokens from Assignment 2 still work,
+so the Postman collection does not need to log in first:
+
+| Account | Email | Role | Predefined token | `ownerId` |
+|---|---|---|---|---|
+| Host A | `host.a@smarthost.test` | host | `user-a-token` | `user-a` |
+| Host B | `host.b@smarthost.test` | host | `user-b-token` | `user-b` |
+| Demo Guest | `guest@smarthost.test` | user | `guest-token` | – |
+| Administrator | `admin@smarthost.test` | admin | `admin-token` | `admin` |
+
+Accounts and session tokens are stored in memory, like the apartments: registered accounts and login sessions are
+lost when the server restarts (the frontend then asks to log in again). Passwords are stored only as salted
+PBKDF2-SHA256 hashes and are never returned.
+
+`GET /api/v1/greeting`, `GET /api/v1/options`, `POST /api/v1/auth/register` and `POST /api/v1/auth/login` are public.
+
+**Design decision — 404 instead of 403 for other hosts' apartments.** When a host requests, updates or deletes an
+apartment owned by someone else, the API returns `404 Not Found` with the same message as for an id that does not
+exist. This avoids leaking which ids exist. `403 Forbidden` is used when a host requests another owner's data through
+the `ownerId` list filter, and for **every** write by a `user` account (a role problem, not a hidden resource).
 
 ## 2. Response envelope
 
@@ -46,11 +64,11 @@ Error:
 |---|---:|---|
 | `VALIDATION_ERROR` | 400 | Missing/invalid/unknown field, bad query parameter |
 | `INVALID_JSON` | 400 | Body empty, not valid JSON, or not a JSON object |
-| `UNAUTHORIZED` | 401 | Token missing, malformed header, or invalid token (response has `WWW-Authenticate: Bearer`) |
-| `FORBIDDEN` | 403 | Regular user uses `ownerId` filter for another user |
-| `NOT_FOUND` | 404 | Unknown id, apartment owned by someone else (regular users), or unknown route |
+| `UNAUTHORIZED` | 401 | Token missing, malformed header, invalid or expired token (response has `WWW-Authenticate: Bearer`); wrong email or password on login |
+| `FORBIDDEN` | 403 | Host uses `ownerId` filter for another owner; a `user` account tries to create / update / delete an apartment or use `POST /estimates` |
+| `NOT_FOUND` | 404 | Unknown id, apartment owned by someone else (hosts), or unknown route |
 | `METHOD_NOT_ALLOWED` | 405 | e.g. `PATCH /apartments/{id}`, `DELETE /apartments` (response has `Allow` header) |
-| `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive) |
+| `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive); registering an email that already has an account |
 | `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only) |
 
 **Order of checks:** 401 → 404 (id/ownership) → 400 (body) → 409.
@@ -100,12 +118,48 @@ Booleans are not accepted as numbers; numbers sent as strings are rejected.
 
 ## 4. Endpoints
 
+### 4.0 Accounts: register, log in, me, log out
+
+**`POST /api/v1/auth/register`** (public). Body:
+
+| Field | Type | Rules |
+|---|---|---|
+| `name` | string | **required**, 2–60 chars |
+| `email` | string | **required**, valid email, unique (case-insensitive) |
+| `password` | string | **required**, 8–128 chars, must contain letters and numbers |
+| `role` | string | **required**, `host` or `user` |
+
+Success `201`: `data` = `{ "user": { "id", "name", "email", "role" }, "token": "<bearer token>" }` (the new account is
+logged in). Errors: `400 INVALID_JSON`, `400 VALIDATION_ERROR`, `409 CONFLICT` (email already registered).
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/register -H "Content-Type: application/json" \
+  -d '{"name":"Aysel Mammadova","email":"aysel@example.com","password":"secret123","role":"host"}'
+```
+```json
+{
+  "success": true,
+  "message": "Account created successfully.",
+  "data": { "user": { "id": "usr_1001", "name": "Aysel Mammadova", "email": "aysel@example.com", "role": "host" },
+            "token": "pX3…" }
+}
+```
+
+**`POST /api/v1/auth/login`** (public). Body `{ "email": "...", "password": "..." }`. Success `200`: same `data` as
+register. Errors: `400 VALIDATION_ERROR` (missing fields), `401 UNAUTHORIZED` "Invalid email or password." (the same
+message for an unknown email and a wrong password, so emails cannot be probed).
+
+**`GET /api/v1/auth/me`** (token). Success `200`: `data` = `{ "id", "name", "email", "role" }`. Errors: `401`.
+
+**`POST /api/v1/auth/logout`** (token). Ends the session: the token stops working. Success `200`, `data: null`.
+Predefined demo tokens stay valid. Errors: `401`.
+
 ### 4.1 `GET /api/v1/greeting` — HTML welcome page
 - **Auth:** none. **Response:** `200`, `Content-Type: text/html; charset=utf-8`.
 - Shows project info, team (name, student ID, contribution), every endpoint, and API status/version.
 
 ### 4.2 `GET /api/v1/apartments` — list
-- **Headers:** `Authorization: Bearer <token>` (any role). Regular users get only their own; admin gets all.
+- **Headers:** `Authorization: Bearer <token>` (any role). Hosts get only their own; users and admin get all.
 - **Query parameters** (all optional; unknown ones are rejected):
 
 | Param | Type | Default | Rule |
@@ -116,7 +170,7 @@ Booleans are not accepted as numbers; numbers sent as strings are rejected.
 | `propertyType` | string | – | one of the allowed property types (URL-encode spaces) |
 | `roomType` | string | – | one of the allowed room types, e.g. `Entire%20home%2Fapt` |
 | `minAccommodates` | int | – | 1–16; `accommodates >= minAccommodates` |
-| `ownerId` | string | – | admin: any owner. Regular user: only their own id, otherwise `403` |
+| `ownerId` | string | – | admin and users: any owner. Host: only their own id, otherwise `403` |
 
 - **Success `200`** — data array + `meta`.
 - **Errors:** `401 UNAUTHORIZED`, `400 VALIDATION_ERROR` (bad query), `403 FORBIDDEN`, `405` for unsupported methods.
@@ -224,7 +278,7 @@ Response `200`: `{"success": true, "message": "Apartment updated successfully.",
 Estimates a fair nightly price for apartment details that do not have to be saved. The frontend uses it for the
 price estimator and the live **what-if analysis** (each change in the form sends a new request).
 
-- **Headers:** `Authorization: Bearer <token>` (any role), `Content-Type: application/json`.
+- **Headers:** `Authorization: Bearer <token>` (host or admin; `user` accounts get `403`), `Content-Type: application/json`.
 - **Body:**
 
 | Field | Type | Rules |
@@ -250,7 +304,7 @@ price estimator and the live **what-if analysis** (each change in the form sends
 | `input` | the features that were used (API field names) |
 | `modelInput` | the same features keyed by **dataset column name** (`property_type`, `room_type`, `host_is_superhost` as `"t"`/`"f"`, …). This is the row the trained model will receive. |
 
-- **Errors:** `401 UNAUTHORIZED`; `400 INVALID_JSON`; `400 VALIDATION_ERROR` (with `details`).
+- **Errors:** `401 UNAUTHORIZED`; `403 FORBIDDEN` (`user` account); `400 INVALID_JSON`; `400 VALIDATION_ERROR` (with `details`).
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/estimates \
@@ -290,7 +344,8 @@ between ±10% and ±35%.
 
 ### 4.8 `GET /api/v1/apartments/{id}/estimate` — estimate a saved apartment
 - **Headers:** `Authorization: Bearer <token>`. **Path:** `id`. **Query:** optional `season` (`low` | `mid` | `high`).
-- Same ownership rules as `GET /apartments/{id}`: a regular user gets `404` for another user's apartment.
+- Same rules as `GET /apartments/{id}`: a host gets `404` for another host's apartment; users may view the estimate
+  of any apartment.
 - **Success `200`** — the estimate object (4.7) plus `apartmentId`. `currentPrice` / `priceStatus` compare the
   apartment's saved `nightlyPrice` with the estimate.
 - **Errors:** `401`; `404 NOT_FOUND`; `400 VALIDATION_ERROR` (unknown query parameter or invalid `season`).
@@ -315,7 +370,9 @@ curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "
 | 201 | `POST /apartments` with a valid body |
 | 400 | `POST /apartments` with `{}` or with broken JSON; `GET /apartments?page=0` |
 | 401 | any `/apartments` call with no token or `Bearer wrong` |
-| 403 | `GET /apartments?ownerId=user-b` as user A |
+| 403 | `GET /apartments?ownerId=user-b` as host A; `POST`/`PUT`/`DELETE /apartments…` or `POST /estimates` with `guest-token` |
+| 201 | `POST /auth/register` with a new email |
+| 401 | `POST /auth/login` with a wrong password |
 | 404 | `GET /apartments/apt_999`; user A → `GET /apartments/apt_201` |
 | 405 | `PATCH /apartments/apt_101`; `DELETE /apartments` |
 | 409 | `POST` a title user A already has ("Cosy studio by the Boulevard") |

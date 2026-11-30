@@ -18,7 +18,8 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 ## 2. Implemented Features
 
 - REST API supporting apartment CRUD operations.
-- Mock bearer-token authentication.
+- Account registration and email/password login for hosts and users (bearer session tokens; the Assignment 2
+  predefined tokens still work for the demo accounts).
 - Role-based authorization for regular users and administrators.
 - Input validation for apartment data and query parameters.
 - Apartment filtering and pagination.
@@ -48,6 +49,7 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 SmartHost_final/
 ├── app/
 │   ├── __init__.py
+│   ├── accounts.py        # registration, login, password hashing, sessions
 │   ├── auth.py
 │   ├── config.py
 │   ├── dataset_schema.py  # listing features = Kaggle dataset columns
@@ -62,7 +64,8 @@ SmartHost_final/
 │   └── validation.py
 ├── frontend/              # React + Vite user interface
 │   ├── src/
-│   │   ├── components/    # ApartmentList, ApartmentForm, Estimator, EstimateResult, FeatureFields, fields
+│   │   ├── components/    # AuthPage, ApartmentList, ApartmentForm, PriceDialog, Estimator, EstimateResult, FeatureFields, fields
+│   │   ├── auth.css       # login / registration and user view styles
 │   │   ├── api.js         # REST client for the backend
 │   │   ├── App.jsx
 │   │   └── styles.css
@@ -71,6 +74,7 @@ SmartHost_final/
 │   └── vite.config.js
 ├── tests/
 │   ├── test_apartments.py
+│   ├── test_auth.py
 │   └── test_estimates.py
 ├── docs/
 │   ├── API.md
@@ -155,12 +159,19 @@ Open http://localhost:5173. The Vite dev server forwards every `/api` request to
 `http://127.0.0.1:8000`. If your backend uses another address, set `SMARTHOST_API_URL`
 (for example `SMARTHOST_API_URL=http://127.0.0.1:8001 npm run dev`).
 
-The interface has two pages:
+The app opens on a **log in / create account** page. Register as a **host** or a **user**, or use one of the demo
+accounts listed there (password `demo1234`). What you see depends on the role:
 
-- **Apartments**: list, filter, add, edit and delete apartments, with form validation that shows the server's field errors.
-  Switch between the mock users (User A, User B, Administrator) in the top-right corner.
-- **Price estimator**: shows the estimated nightly price, the fair range, why the price is what it is, similar listings and
-  amenity suggestions. Every change in the form updates the estimate (what-if analysis). When an apartment is opened
+- **Hosts** get **My apartments** (list, filter, add, edit and delete their own apartments, with form validation that
+  shows the server's field errors) and the **Price estimator**. Other hosts' apartments are not visible.
+- **Users** get **Browse apartments**: every listed apartment, read-only. **View price** shows the listed price next to
+  the estimated fair price, with the explanation and similar listings.
+- **Administrators** see and manage every apartment.
+
+Pages for hosts:
+
+- **Price estimator**: shows the estimated nightly price, the fair range, why the price is what it is and similar
+  listings. Every change in the form updates the estimate (what-if analysis). When an apartment is opened
   from its card, the page shows how much each change would add or remove, and the estimate can be saved as the
   apartment's price with one click.
 
@@ -172,25 +183,33 @@ python -m pytest
 
 ## 6. Authentication and Authorization
 
-The API uses predefined bearer tokens instead of real user accounts.
-
-| User | Bearer Token | Permissions |
-|---|---|---|
-| User A | `user-a-token` | Manage their own apartments |
-| User B | `user-b-token` | Manage their own apartments |
-| Administrator | `admin-token` | Manage all apartments |
-
-Include the token in the Authorization header:
+Users register (`POST /api/v1/auth/register`) or log in (`POST /api/v1/auth/login`) with email and password and
+receive a bearer token. Include it in the Authorization header:
 
 ```http
-Authorization: Bearer user-a-token
+Authorization: Bearer <token>
 ```
 
-Regular users cannot access, modify, or delete apartments belonging to other users.
+| Role | Permissions |
+|---|---|
+| `host` | Create, view, update and delete **their own** apartments; price estimator |
+| `user` | View **all** apartments, their prices and estimated prices; cannot create, update or delete (`403`) |
+| `admin` | View and manage all apartments (cannot be registered) |
 
-Administrators can view and manage apartments belonging to any user.
+Demo accounts (password `demo1234`); their predefined tokens from Assignment 2 still work without logging in:
 
-For individual apartment requests, attempts to access another user's apartment return `404 Not Found` to avoid revealing the existence of inaccessible resources.
+| Account | Email | Role | Predefined token |
+|---|---|---|---|
+| Host A | `host.a@smarthost.test` | host | `user-a-token` |
+| Host B | `host.b@smarthost.test` | host | `user-b-token` |
+| Demo Guest | `guest@smarthost.test` | user | `guest-token` |
+| Administrator | `admin@smarthost.test` | admin | `admin-token` |
+
+Hosts cannot access, modify, or delete apartments belonging to other hosts: those requests return `404 Not Found`
+to avoid revealing the existence of inaccessible resources.
+
+Passwords are stored only as salted PBKDF2-SHA256 hashes. Accounts and sessions are kept in memory like the
+apartments, so registered accounts and logins are reset when the server restarts.
 
 ## 7. API Endpoints
 
@@ -199,6 +218,10 @@ All apartment endpoints require bearer-token authentication.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/greeting` | Display the public HTML greeting page |
+| POST | `/api/v1/auth/register` | Create a host or user account (returns a token) |
+| POST | `/api/v1/auth/login` | Log in with email and password (returns a token) |
+| GET | `/api/v1/auth/me` | The logged-in account |
+| POST | `/api/v1/auth/logout` | End the current session |
 | GET | `/api/v1/apartments` | List accessible apartments |
 | GET | `/api/v1/apartments/{apt_id}` | Retrieve an apartment by ID |
 | POST | `/api/v1/apartments` | Create a new apartment |
@@ -372,7 +395,7 @@ git log --oneline --all
 
 This is an educational prototype developed for Assignment 2.
 
-- Authentication is simulated using predefined tokens.
+- Accounts and login sessions are stored in memory and reset when the server restarts (no database yet).
 - Apartment records are stored in memory.
 - No external database is connected.
 - Price estimates come from a transparent baseline estimator (comparable listings plus per-feature adjustments) over
