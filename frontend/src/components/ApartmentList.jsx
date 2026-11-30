@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formatPrice } from "../api.js";
 import ApartmentForm from "./ApartmentForm.jsx";
+import PriceDialog from "./PriceDialog.jsx";
 
 const NO_FILTERS = { city: "", roomType: "", propertyType: "" };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -15,6 +16,7 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
   const [cityInput, setCityInput] = useState("");
   const [editing, setEditing] = useState(null); // null | "new" | apartment
   const [confirmId, setConfirmId] = useState(null);
+  const [viewing, setViewing] = useState(null); // apartment whose price a user is viewing
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -56,20 +58,22 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
     load();
   }
 
-  const isAdmin = user.role === "Admin";
+  const isAdmin = user.role === "admin";
+  const readOnly = user.role === "user"; // users (guests) browse everything but change nothing
   const filtered = filters.city || filters.roomType || filters.propertyType;
+  const heading = isAdmin ? "All apartments" : readOnly ? "Browse apartments" : "My apartments";
+  const intro = isAdmin ? "As an administrator you can see and manage every host's listings."
+    : readOnly ? "Compare each property's price with its estimated fair price."
+      : "Manage your listings and check whether their prices are fair.";
 
   return (
     <section>
       <div className="section-head">
         <div>
-          <h1>{isAdmin ? "All apartments" : "My apartments"}</h1>
-          <p className="muted">
-            {isAdmin ? "As an administrator you can see and manage every host's listings." :
-              "Manage your listings and check whether their prices are fair."}
-          </p>
+          <h1>{heading}</h1>
+          <p className="muted">{intro}</p>
         </div>
-        <button className="btn primary" onClick={() => setEditing("new")}>+ Add apartment</button>
+        {!readOnly && <button className="btn primary" onClick={() => setEditing("new")}>+ Add apartment</button>}
       </div>
 
       <div className="toolbar">
@@ -120,9 +124,9 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
         <div className="empty">
           <div className="empty-icon" aria-hidden>🏠</div>
           <h3>{filtered ? "No apartments match these filters" : "No apartments yet"}</h3>
-          <p className="muted">{filtered ? "Try a different city or property type." :
-            "Add your first apartment to get a price estimate."}</p>
-          {!filtered && <button className="btn primary" onClick={() => setEditing("new")}>Add apartment</button>}
+          <p className="muted">{filtered ? "Try a different city or property type." : readOnly
+            ? "No host has listed a property yet." : "Add your first apartment to get a price estimate."}</p>
+          {!filtered && !readOnly && <button className="btn primary" onClick={() => setEditing("new")}>Add apartment</button>}
         </div>
       )}
 
@@ -166,7 +170,11 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
                   <span className="price">{formatPrice(apt.nightlyPrice)}</span>
                   {apt.nightlyPrice != null ? <span className="muted"> / night</span> : <span className="muted"> no price set</span>}
                 </div>
-                {confirmId === apt.id ? (
+                {readOnly ? (
+                  <div className="actions">
+                    <button className="btn primary small" onClick={() => setViewing(apt)}>View price</button>
+                  </div>
+                ) : confirmId === apt.id ? (
                   <div className="actions">
                     <span className="muted small-text">Delete?</span>
                     <button className="btn danger small" onClick={() => remove(apt)}>Yes</button>
@@ -194,6 +202,8 @@ export default function ApartmentList({ user, options, onEstimate, notify }) {
           onSaved={saved}
         />
       )}
+
+      {viewing && <PriceDialog token={user.token} apartment={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
 }
