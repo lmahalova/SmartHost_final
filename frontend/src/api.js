@@ -4,12 +4,22 @@
 
 const BASE = "/api/v1";
 
-// Mock accounts from app/auth.py. Real login (FR-01) is planned for a later sprint.
-export const USERS = [
-  { token: "user-a-token", id: "user-a", name: "User A", role: "Host" },
-  { token: "user-b-token", id: "user-b", name: "User B", role: "Host" },
-  { token: "admin-token", id: "admin", name: "Administrator", role: "Admin" },
+// Demo accounts seeded by the backend (app/accounts.py). Password for all: demo1234
+export const DEMO_ACCOUNTS = [
+  { email: "host.a@smarthost.test", label: "Host A", role: "host" },
+  { email: "host.b@smarthost.test", label: "Host B", role: "host" },
+  { email: "guest@smarthost.test", label: "Demo Guest", role: "user" },
+  { email: "admin@smarthost.test", label: "Administrator", role: "admin" },
 ];
+export const DEMO_PASSWORD = "demo1234";
+
+export const ROLE_LABELS = { host: "Host", user: "User", admin: "Admin" };
+
+// Called when the server rejects the session token (e.g. after a backend restart).
+let onUnauthorized = null;
+export function setUnauthorizedHandler(handler) {
+  onUnauthorized = handler;
+}
 
 export class ApiError extends Error {
   constructor(status, code, message, details = []) {
@@ -53,8 +63,10 @@ async function request(path, { method = "GET", body, token } = {}) {
   }
   if (!res.ok || !json || json.success !== true) {
     const e = (json && json.error) || {};
-    throw new ApiError(res.status, e.code || "INTERNAL_ERROR",
+    const error = new ApiError(res.status, e.code || "INTERNAL_ERROR",
       e.message || `Request failed with status ${res.status}.`, e.details || []);
+    if (res.status === 401 && token && onUnauthorized) onUnauthorized(error);
+    throw error;
   }
   return json;
 }
@@ -66,6 +78,15 @@ function query(params) {
 
 export const api = {
   options: () => request("/options").then((r) => r.data),
+
+  register: (data) => request("/auth/register", { method: "POST", body: data }).then((r) => r.data),
+
+  login: (email, password) =>
+    request("/auth/login", { method: "POST", body: { email, password } }).then((r) => r.data),
+
+  me: (token) => request("/auth/me", { token }).then((r) => r.data),
+
+  logout: (token) => request("/auth/logout", { method: "POST", token }),
 
   listApartments: (token, params) =>
     request("/apartments" + query({ perPage: 50, ...params }), { token }),
