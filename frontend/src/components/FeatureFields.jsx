@@ -3,6 +3,9 @@ import { AmenityPicker, Field, Stepper } from "./fields.jsx";
 // Listing features used by the price model. Names and allowed values follow the
 // columns of the Kaggle Airbnb dataset (see app/dataset_schema.py); the option
 // lists come from GET /api/v1/options so they always match the backend.
+// The optional host/review/location features (hostIsSuperhost, numberOfReviews,
+// reviewScoresRating, latitude, longitude) have no inputs in the form; they keep
+// their defaults, or the apartment's saved values when editing.
 
 export const FEATURE_DEFAULTS = {
   city: "",
@@ -80,15 +83,6 @@ export function validateFeatures(f) {
   const city = f.city.trim();
   if (city.length < 2) e.city = "City must contain at least 2 characters.";
   else if (city.length > 60) e.city = "City must contain at most 60 characters.";
-  const n = (v) => Number(v);
-  if (f.numberOfReviews !== "" && (!Number.isInteger(n(f.numberOfReviews)) || n(f.numberOfReviews) < 0))
-    e.numberOfReviews = "Number of reviews must be a whole number of 0 or more.";
-  if (f.reviewScoresRating !== "" && !(n(f.reviewScoresRating) >= 0 && n(f.reviewScoresRating) <= 5))
-    e.reviewScoresRating = "Rating must be between 0 and 5.";
-  const hasLat = f.latitude !== "", hasLng = f.longitude !== "";
-  if (hasLat !== hasLng) e[hasLat ? "longitude" : "latitude"] = "Enter both latitude and longitude.";
-  if (hasLat && !(n(f.latitude) >= -90 && n(f.latitude) <= 90)) e.latitude = "Latitude must be between -90 and 90.";
-  if (hasLng && !(n(f.longitude) >= -180 && n(f.longitude) <= 180)) e.longitude = "Longitude must be between -180 and 180.";
   return e;
 }
 
@@ -105,8 +99,6 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
   }
 
   const id = (name) => `${idPrefix}-${name}`;
-  const hasExtras = values.hostIsSuperhost || Number(values.numberOfReviews) > 0 ||
-    values.reviewScoresRating !== "" || values.latitude !== "";
 
   return (
     <>
@@ -149,33 +141,6 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
       <Field label="Amenities" error={errors.amenities}>
         <AmenityPicker options={options?.amenities || []} value={values.amenities} onChange={set("amenities")} />
       </Field>
-
-      <details className="extras" open={hasExtras || undefined}>
-        <summary>Host, reviews and location <span className="muted">(optional)</span></summary>
-        <label className="check">
-          <input type="checkbox" checked={values.hostIsSuperhost}
-            onChange={(e) => set("hostIsSuperhost")(e.target.checked)} />
-          I am a Superhost
-        </label>
-        <div className="grid-2">
-          <Field label="Number of reviews" htmlFor={id("reviews")} error={errors.numberOfReviews}>
-            <input id={id("reviews")} type="number" min="0" step="1" value={values.numberOfReviews}
-              onChange={(e) => set("numberOfReviews")(e.target.value)} />
-          </Field>
-          <Field label="Review rating (0–5)" htmlFor={id("rating")} error={errors.reviewScoresRating}>
-            <input id={id("rating")} type="number" min="0" max="5" step="0.01" placeholder="e.g. 4.8"
-              value={values.reviewScoresRating} onChange={(e) => set("reviewScoresRating")(e.target.value)} />
-          </Field>
-          <Field label="Latitude" htmlFor={id("lat")} error={errors.latitude}>
-            <input id={id("lat")} type="number" step="any" placeholder="40.3777"
-              value={values.latitude} onChange={(e) => set("latitude")(e.target.value)} />
-          </Field>
-          <Field label="Longitude" htmlFor={id("lng")} error={errors.longitude}>
-            <input id={id("lng")} type="number" step="any" placeholder="49.8920"
-              value={values.longitude} onChange={(e) => set("longitude")(e.target.value)} />
-          </Field>
-        </div>
-      </details>
     </>
   );
 }

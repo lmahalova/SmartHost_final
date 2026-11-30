@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, apartmentPayload, api } from "../api.js";
 import EstimateResult from "./EstimateResult.jsx";
 import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment, validateFeatures } from "./FeatureFields.jsx";
-import { Field, Segmented, capitalize } from "./fields.jsx";
+import { Field } from "./fields.jsx";
 
 const DEFAULTS = {
-  ...FEATURE_DEFAULTS, city: "Baku", amenities: ["Wifi", "Kitchen"], season: "mid", nightlyPrice: "",
+  ...FEATURE_DEFAULTS, city: "Baku", amenities: ["Wifi", "Kitchen"], nightlyPrice: "",
 };
 
 const fromApartment = (apt) => ({
-  ...featuresFromApartment(apt), season: "mid", nightlyPrice: apt.nightlyPrice ?? "",
+  ...featuresFromApartment(apt), nightlyPrice: apt.nightlyPrice ?? "",
 });
 
 const DEBOUNCE_MS = 350;
@@ -56,7 +56,6 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
       try {
         const data = await api.estimate(user.token, {
           ...featurePayload(features),
-          season: features.season,
           nightlyPrice: features.nightlyPrice === "" ? null : Number(features.nightlyPrice),
         });
         if (id !== requestId.current) return; // a newer request is on its way
@@ -74,7 +73,6 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
 
   const change = (key, value) => setFeatures((f) => ({ ...f, [key]: value }));
   const set = (key) => (value) => change(key, value);
-  const tryAmenity = (a) => setFeatures((f) => (f.amenities.includes(a) ? f : { ...f, amenities: [...f.amenities, a] }));
   const changed = apartment && JSON.stringify(features) !== JSON.stringify(fromApartment(apartment));
 
   async function applyPrice() {
@@ -92,7 +90,6 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
   }
 
   const fieldErr = error?.fields || {};
-  const seasons = (options?.seasons || ["low", "mid", "high"]).map((s) => ({ value: s, label: capitalize(s) }));
 
   return (
     <section>
@@ -116,9 +113,6 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
       <div className="estimator">
         <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate>
           <FeatureFields idPrefix="e" values={features} onChange={change} errors={fieldErr} options={options} />
-          <Field label="Season">
-            <Segmented label="Season" options={seasons} value={features.season} onChange={set("season")} />
-          </Field>
           <Field label="Your current price (optional)" htmlFor="e-price" error={fieldErr.nightlyPrice}
             hint="We will tell you whether it is fair.">
             <div className="input-prefix">
@@ -138,7 +132,6 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
               result={result}
               baseline={apartment ? baseline : null}
               loading={loading}
-              onTryAmenity={tryAmenity}
               onApply={apartment && !changed ? applyPrice : null}
               applying={applying}
             />

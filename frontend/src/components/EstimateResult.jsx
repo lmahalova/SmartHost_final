@@ -32,7 +32,7 @@ function RangeBar({ range, estimate, current }) {
   );
 }
 
-export default function EstimateResult({ result, baseline, loading, onTryAmenity, onApply, applying }) {
+export default function EstimateResult({ result, baseline, loading, onApply, applying }) {
   const maxImpact = Math.max(...result.factors.map((f) => Math.abs(f.impact)), 1);
   const delta = baseline != null ? result.estimatedPrice - baseline : 0;
   const status = result.priceStatus && STATUS_TEXT[result.priceStatus];
@@ -41,7 +41,7 @@ export default function EstimateResult({ result, baseline, loading, onTryAmenity
     <div className={"result" + (loading ? " updating" : "")} aria-live="polite">
       <div className="result-hero">
         <div>
-          <p className="eyebrow">Estimated nightly price · {capitalize(result.season)} season</p>
+          <p className="eyebrow">Estimated nightly price</p>
           <div className="big-price">
             {formatPrice(result.estimatedPrice)}
             <span>/ night</span>
@@ -84,21 +84,6 @@ export default function EstimateResult({ result, baseline, loading, onTryAmenity
           ))}
         </ul>
       </div>
-
-      {result.suggestions.length > 0 && (
-        <div className="panel">
-          <h3>How to earn more</h3>
-          <ul className="suggestions">
-            {result.suggestions.map((s) => (
-              <li key={s.amenity}>
-                <span>Add <strong>{s.label}</strong></span>
-                <span className="pos">+{formatPrice(s.estimatedIncrease)} / night</span>
-                <button className="btn ghost small" onClick={() => onTryAmenity(s.amenity)}>Try it</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       <div className="panel">
         <h3>Similar listings</h3>

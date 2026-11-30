@@ -53,23 +53,4 @@ export function AmenityPicker({ options, value, onChange }) {
   );
 }
 
-export function Segmented({ options, value, onChange, label }) {
-  return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          key={o.value}
-          className={value === o.value ? "on" : ""}
-          onClick={() => onChange(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
