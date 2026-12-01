@@ -147,7 +147,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Balcony studio\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"studio\",\n  \"guests\": 2,\n  \"bedrooms\": 0,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
+              "raw": "{\n  \"title\": \"Balcony studio\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 0,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Patio or balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
             }
           }
         },
@@ -179,7 +179,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Sunny flat (renovated)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
+              "raw": "{\n  \"title\": \"Sunny flat (renovated)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
             }
           }
         },
@@ -310,7 +310,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Sunny flat (renovated)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
+              "raw": "{\n  \"title\": \"Sunny flat (renovated)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
             }
           }
         },
@@ -471,7 +471,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Family house (admin edit)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"apartment\",\n  \"guests\": 4,\n  \"bedrooms\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
+              "raw": "{\n  \"title\": \"Family house (admin edit)\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"nightlyPrice\": 72\n}"
             }
           }
         },
@@ -591,7 +591,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"ab\",\n  \"city\": 5,\n  \"propertyType\": \"castle\",\n  \"guests\": \"3\",\n  \"bedrooms\": -1,\n  \"bathrooms\": true,\n  \"color\": \"red\"\n}"
+              "raw": "{\n  \"title\": \"ab\",\n  \"city\": 5,\n  \"propertyType\": \"castle\",\n  \"roomType\": \"Whole flat\",\n  \"accommodates\": \"3\",\n  \"bedrooms\": -1,\n  \"bathrooms\": true,\n  \"color\": \"red\"\n}"
             }
           }
         },
@@ -622,7 +622,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Balcony studio\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"studio\",\n  \"guests\": 2,\n  \"bedrooms\": 0,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"balcony\"\n  ],\n  \"nightlyPrice\": 52.5,\n  \"ownerId\": \"user-b\"\n}"
+              "raw": "{\n  \"title\": \"Balcony studio\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 0,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Patio or balcony\"\n  ],\n  \"nightlyPrice\": 52.5,\n  \"ownerId\": \"user-b\"\n}"
             }
           }
         },
@@ -717,7 +717,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Cosy studio by the Boulevard\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"studio\",\n  \"guests\": 2,\n  \"bedrooms\": 0,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"wifi\",\n    \"balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
+              "raw": "{\n  \"title\": \"Cosy studio by the Boulevard\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 0,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Patio or balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
             }
           }
         },
@@ -820,6 +820,693 @@
                 "v1",
                 "apartments"
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 Price estimates",
+      "item": [
+        {
+          "name": "Form options, public (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "options"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estimate from details (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "What-if: add a bedroom and a pool, high season (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 3,\n  \"beds\": 3,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\",\n    \"Pool\"\n  ],\n  \"nightlyPrice\": 65,\n  \"season\": \"high\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estimate without token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estimate with invalid fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"castle\",\n  \"roomType\": \"Whole flat\",\n  \"accommodates\": 0,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"season\": \"winter\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estimate own apartment (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101",
+                "estimate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estimate own apartment, high season (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101/estimate?season=high",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101",
+                "estimate"
+              ],
+              "query": [
+                {
+                  "key": "season",
+                  "value": "high"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estimate another user's apartment (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer user-a-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201",
+                "estimate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin estimates any apartment (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer admin-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201",
+                "estimate"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 Accounts and roles",
+      "item": [
+        {
+          "name": "Register a host (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aysel Mammadova\",\n  \"email\": \"aysel@example.com\",\n  \"password\": \"secret123\",\n  \"role\": \"host\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register same email again (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Someone else\",\n  \"email\": \"aysel@example.com\",\n  \"password\": \"secret123\",\n  \"role\": \"host\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register with invalid fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\",\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in as demo host (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"host.a@smarthost.test\",\n  \"password\": \"demo1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in with wrong password (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"host.a@smarthost.test\",\n  \"password\": \"wrong1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Current account, guest (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Current account without token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "User lists all apartments (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "User views host B's apartment (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201"
+              ]
+            }
+          }
+        },
+        {
+          "name": "User views estimated price (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_201/estimate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_201",
+                "estimate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "User creates apartment (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Guest attempt\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "User updates apartment (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Guest attempt\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "User deletes apartment (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/apartments/apt_101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "apartments",
+                "apt_101"
+              ]
+            }
+          }
+        },
+        {
+          "name": "User uses price estimator (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer guest-token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/estimates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "estimates"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         }

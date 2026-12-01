@@ -10,25 +10,53 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import service
-from .auth import User, authenticate
+from . import accounts, pricing, service
+from .auth import User, authenticate, bearer_token
 from .config import API_VERSION, PROJECT_NAME
+from .dataset_schema import REQUIRED_FEATURES
 from .errors import ApiError
 from .greeting import render_greeting
 from .responses import error_body, success_body
-from .validation import APARTMENT_BODY_SCHEMA
+from .validation import APARTMENT_BODY_SCHEMA, parse_json_body
 
 logger = logging.getLogger("smarthost")
 
 app = FastAPI(
     title=f"{PROJECT_NAME} API",
     version="1.0.0",
-    description="Assignment 2 prototype: mocked data, bearer tokens (user-a-token, "
-                "user-b-token, admin-token), role-based access.",
+    description="Register / log in at /api/v1/auth to get a bearer token. Roles: host (manages own "
+                "apartments), user (views all apartments and their estimated prices), admin. "
+                "Demo tokens: user-a-token, user-b-token (hosts), guest-token (user), admin-token.",
 )
 
 BODY_DOC = {"requestBody": {"required": True,
                             "content": {"application/json": {"schema": APARTMENT_BODY_SCHEMA}}}}
+
+_ESTIMATE_PROPS = {k: v for k, v in APARTMENT_BODY_SCHEMA["properties"].items()
+                   if k in pricing.ESTIMATE_FIELDS}
+_ESTIMATE_PROPS["season"] = {"type": "string", "enum": list(pricing.SEASONS), "default": "mid"}
+def _json_body(schema: dict) -> dict:
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema}}}}
+
+
+REGISTER_DOC = _json_body({
+    "type": "object", "required": list(accounts.REGISTER_FIELDS), "additionalProperties": False,
+    "properties": {
+        "name": {"type": "string", "minLength": 2, "maxLength": 60, "example": "Aysel Mammadova"},
+        "email": {"type": "string", "format": "email", "example": "aysel@example.com"},
+        "password": {"type": "string", "minLength": 8, "example": "secret123",
+                     "description": "8-128 characters, letters and numbers"},
+        "role": {"type": "string", "enum": list(accounts.SELF_REGISTER_ROLES),
+                 "description": "host = manages own apartments; user = views apartments and prices"},
+    }})
+LOGIN_DOC = _json_body({
+    "type": "object", "required": list(accounts.LOGIN_FIELDS), "additionalProperties": False,
+    "properties": {"email": {"type": "string", "example": "host.a@smarthost.test"},
+                   "password": {"type": "string", "example": "demo1234"}}})
+
+ESTIMATE_BODY_DOC = {"requestBody": {"required": True, "content": {"application/json": {"schema": {
+    "type": "object", "required": list(REQUIRED_FEATURES),
+    "additionalProperties": False, "properties": _ESTIMATE_PROPS}}}}}
 
 
 # ---------------------------------------------------------------- errors ----
@@ -73,6 +101,35 @@ def current_user(authorization: Optional[str] = Header(default=None)) -> User:
     return authenticate(authorization)
 
 
+def _user_view(user: User) -> dict:
+    return {"id": user.id, "name": user.name, "email": user.email, "role": user.role}
+
+
+@app.post("/api/v1/auth/register", status_code=201, tags=["auth"], openapi_extra=REGISTER_DOC)
+async def register(request: Request):
+    """Create a host or user account and log it in (returns a session token)."""
+    result = accounts.register(parse_json_body(await request.body()))
+    return JSONResponse(status_code=201, content=success_body("Account created successfully.", result))
+
+
+@app.post("/api/v1/auth/login", tags=["auth"], openapi_extra=LOGIN_DOC)
+async def login(request: Request):
+    result = accounts.login(parse_json_body(await request.body()))
+    return JSONResponse(content=success_body("Logged in successfully.", result))
+
+
+@app.get("/api/v1/auth/me", tags=["auth"])
+def me(user: User = Depends(current_user)):
+    return JSONResponse(content=success_body("Current user retrieved successfully.", _user_view(user)))
+
+
+@app.post("/api/v1/auth/logout", tags=["auth"])
+def logout(authorization: Optional[str] = Header(default=None)):
+    authenticate(authorization)                    # 401 for missing / invalid tokens
+    accounts.logout(bearer_token(authorization))   # demo tokens simply stay valid
+    return JSONResponse(content=success_body("Logged out successfully.", None))
+
+
 # ---------------------------------------------------------------- routes ----
 @app.get("/api/v1/greeting", response_class=HTMLResponse, tags=["greeting"])
 def greeting():
@@ -109,3 +166,23 @@ async def update_apartment(apt_id: str, request: Request, user: User = Depends(c
 def delete_apartment(apt_id: str, user: User = Depends(current_user)):
     service.delete_apartment(user, apt_id)
     return JSONResponse(content=success_body("Apartment deleted successfully.", None))
+
+
+# ------------------------------------------------------------- estimates ----
+@app.get("/api/v1/options", tags=["estimates"])
+def form_options():
+    """Public: allowed property types, amenities, seasons and known cities (for the UI forms)."""
+    return JSONResponse(content=success_body("Form options retrieved successfully.",
+                                             pricing.form_options()))
+
+
+@app.post("/api/v1/estimates", tags=["estimates"], openapi_extra=ESTIMATE_BODY_DOC)
+async def create_estimate(request: Request, user: User = Depends(current_user)):
+    result = service.estimate_price(user, await request.body())
+    return JSONResponse(content=success_body("Price estimated successfully.", result))
+
+
+@app.get("/api/v1/apartments/{apt_id}/estimate", tags=["estimates"])
+def apartment_estimate(apt_id: str, request: Request, user: User = Depends(current_user)):
+    result = service.estimate_apartment(user, apt_id, dict(request.query_params))
+    return JSONResponse(content=success_body("Price estimated successfully.", result))

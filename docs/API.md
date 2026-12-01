@@ -7,24 +7,42 @@ All JSON responses use the envelope described below. Mock data lives in memory a
 
 ## 1. Authentication & authorization
 
-Send one of the predefined tokens on every `/apartments` request:
+Register or log in (section 4.0) to get a **bearer token**, then send it on every protected request:
 
 ```http
-Authorization: Bearer user-a-token
+Authorization: Bearer <token>
 ```
 
-| Role | Token | `ownerId` | Permissions |
+**Roles**
+
+| Role | Who | Apartments | Price estimates |
 |---|---|---|---|
-| Regular user A | `user-a-token` | `user-a` | Manages only own apartments |
-| Regular user B | `user-b-token` | `user-b` | Manages only own apartments |
-| Administrator | `admin-token` | `admin` | Reads, updates, deletes **all** apartments |
+| `host` | Property owner | Sees and **creates / updates / deletes only their own** apartments | Own apartments + free-form estimator (`POST /estimates`) |
+| `user` | Guest browsing listings | Sees **all** apartments, read-only; any create / update / delete → `403` | Estimated price of any apartment (`GET /apartments/{id}/estimate`); no free-form estimator (`403`) |
+| `admin` | Administrator | Sees and changes **all** apartments | Everything |
 
-`GET /api/v1/greeting` is public (so it opens in a browser).
+Anyone can register as `host` or `user`; `admin` cannot be registered.
 
-**Design decision — 404 instead of 403 for other users' apartments.** When a regular user requests, updates or
-deletes an apartment owned by someone else, the API returns `404 Not Found` with the same message as for an id that
-does not exist. This avoids leaking which ids exist. `403 Forbidden` is used only when a regular user explicitly
-requests another owner's data through the admin-only `ownerId` list filter.
+**Demo accounts** (seeded on every start, password `demo1234`). Their predefined tokens from Assignment 2 still work,
+so the Postman collection does not need to log in first:
+
+| Account | Email | Role | Predefined token | `ownerId` |
+|---|---|---|---|---|
+| Host A | `host.a@smarthost.test` | host | `user-a-token` | `user-a` |
+| Host B | `host.b@smarthost.test` | host | `user-b-token` | `user-b` |
+| Demo Guest | `guest@smarthost.test` | user | `guest-token` | – |
+| Administrator | `admin@smarthost.test` | admin | `admin-token` | `admin` |
+
+Accounts and session tokens are stored in memory, like the apartments: registered accounts and login sessions are
+lost when the server restarts (the frontend then asks to log in again). Passwords are stored only as salted
+PBKDF2-SHA256 hashes and are never returned.
+
+`GET /api/v1/greeting`, `GET /api/v1/options`, `POST /api/v1/auth/register` and `POST /api/v1/auth/login` are public.
+
+**Design decision — 404 instead of 403 for other hosts' apartments.** When a host requests, updates or deletes an
+apartment owned by someone else, the API returns `404 Not Found` with the same message as for an id that does not
+exist. This avoids leaking which ids exist. `403 Forbidden` is used when a host requests another owner's data through
+the `ownerId` list filter, and for **every** write by a `user` account (a role problem, not a hidden resource).
 
 ## 2. Response envelope
 
@@ -46,45 +64,102 @@ Error:
 |---|---:|---|
 | `VALIDATION_ERROR` | 400 | Missing/invalid/unknown field, bad query parameter |
 | `INVALID_JSON` | 400 | Body empty, not valid JSON, or not a JSON object |
-| `UNAUTHORIZED` | 401 | Token missing, malformed header, or invalid token (response has `WWW-Authenticate: Bearer`) |
-| `FORBIDDEN` | 403 | Regular user uses `ownerId` filter for another user |
-| `NOT_FOUND` | 404 | Unknown id, apartment owned by someone else (regular users), or unknown route |
+| `UNAUTHORIZED` | 401 | Token missing, malformed header, invalid or expired token (response has `WWW-Authenticate: Bearer`); wrong email or password on login |
+| `FORBIDDEN` | 403 | Host uses `ownerId` filter for another owner; a `user` account tries to create / update / delete an apartment or use `POST /estimates` |
+| `NOT_FOUND` | 404 | Unknown id, apartment owned by someone else (hosts), or unknown route |
 | `METHOD_NOT_ALLOWED` | 405 | e.g. `PATCH /apartments/{id}`, `DELETE /apartments` (response has `Allow` header) |
-| `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive) |
+| `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive); registering an email that already has an account |
 | `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only) |
 
 **Order of checks:** 401 → 404 (id/ownership) → 400 (body) → 409.
 
 ## 3. The apartment object
 
-| Field | Type | Rules | Notes |
+The listing features use the **same columns and values as the Kaggle dataset** the price model is trained on
+([Airbnb Rental Price Prediction](https://www.kaggle.com/competitions/rental-price-predict/data), `airbnb_train.csv`).
+JSON field names stay camelCase like the rest of the API; the **Dataset column** column shows the exact CSV column.
+The single source of truth for names and allowed values is `app/dataset_schema.py`.
+
+| Field | Dataset column | Type | Rules |
 |---|---|---|---|
-| `id` | string | read-only | e.g. `apt_101` |
-| `ownerId` | string | read-only | set from the token on create; never changes |
-| `title` | string | **required**, 3–100 chars (trimmed) | unique per owner (case-insensitive) |
-| `city` | string | **required**, 2–60 chars | |
-| `propertyType` | string | **required**, one of `apartment`, `studio`, `house`, `loft` | |
-| `guests` | integer | **required**, 1–16 | |
-| `bedrooms` | integer | **required**, 0–10 | |
-| `bathrooms` | integer | **required**, 1–10 | |
-| `amenities` | string[] | optional, default `[]`; allowed: `wifi`, `kitchen`, `parking`, `air_conditioning`, `balcony`, `washer`, `tv`, `pool`, `elevator`, `sea_view` | duplicates removed |
-| `description` | string \| null | optional, ≤ 500 chars | |
-| `nightlyPrice` | number \| null | optional, 1–10000 (USD) | owner's current price |
-| `createdAt`, `updatedAt` | string | read-only, ISO-8601 UTC | |
+| `id` | – | string | read-only, e.g. `apt_101` |
+| `ownerId` | – | string | read-only; set from the token on create; never changes |
+| `title` | `name` | string | **required**, 3–100 chars (trimmed); unique per owner (case-insensitive) |
+| `city` | `city` | string | **required**, 2–60 chars |
+| `propertyType` | `property_type` | string | **required**, one of the values in the table below |
+| `roomType` | `room_type` | string | **required**, one of `Entire home/apt`, `Private room`, `Shared room`, `Hotel room` |
+| `accommodates` | `accommodates` | integer | **required**, 1–16 (number of guests) |
+| `bedrooms` | `bedrooms` | integer | **required**, 0–10 |
+| `beds` | `beds` | integer | **required**, 0–20 |
+| `bathrooms` | `bathrooms` | number | **required**, 0–10, whole or half (`1`, `1.5`) |
+| `amenities` | `amenities` | string[] | optional, default `[]`; values from the table below; duplicates removed |
+| `hostIsSuperhost` | `host_is_superhost` | boolean | optional, default `false` (sent to the model as `"t"` / `"f"` like the dataset) |
+| `numberOfReviews` | `number_of_reviews` | integer | optional, default `0`, 0–100000 |
+| `reviewScoresRating` | `review_scores_rating` | number \| null | optional, 0–5 |
+| `latitude`, `longitude` | `latitude`, `longitude` | number \| null | optional, −90…90 / −180…180, **send both or neither** |
+| `description` | `description` | string \| null | optional, ≤ 500 chars |
+| `nightlyPrice` | `price` (target) | number \| null | optional, 1–10000 (USD), owner's current price |
+| `createdAt`, `updatedAt` | – | string | read-only, ISO-8601 UTC |
+
+Allowed values (standard Inside Airbnb values; check them against `airbnb_train.csv` when it is downloaded):
+
+| Field | Values |
+|---|---|
+| `propertyType` | `Entire rental unit`, `Entire home`, `Entire condo`, `Entire serviced apartment`, `Entire loft`, `Entire townhouse`, `Entire guest suite`, `Entire guesthouse`, `Entire villa`, `Entire cottage`, `Private room in rental unit`, `Private room in home`, `Private room in condo`, `Private room in bed and breakfast`, `Shared room in rental unit`, `Shared room in hostel`, `Room in hotel`, `Room in boutique hotel`, `Room in aparthotel` |
+| `amenities` | `Wifi`, `Kitchen`, `Air conditioning`, `Heating`, `Washer`, `Dryer`, `TV`, `Free parking on premises`, `Pool`, `Hot tub`, `Elevator`, `Gym`, `Dedicated workspace`, `Self check-in`, `Patio or balcony`, `Waterfront` |
+
+Dataset columns that a host cannot know for a new listing (`host_id`, `host_since`, `availability_*`,
+`first_review`, `last_review`, `estimated_occupancy_l365d`, `estimated_revenue_l365d`, …) are not collected.
 
 Sending `id`, `ownerId`, `createdAt`, `updatedAt` or any unknown field → `400 VALIDATION_ERROR`.
-Booleans are not accepted as integers; numbers sent as strings are rejected.
+Booleans are not accepted as numbers; numbers sent as strings are rejected.
 
 ---
 
 ## 4. Endpoints
+
+### 4.0 Accounts: register, log in, me, log out
+
+**`POST /api/v1/auth/register`** (public). Body:
+
+| Field | Type | Rules |
+|---|---|---|
+| `name` | string | **required**, 2–60 chars |
+| `email` | string | **required**, valid email, unique (case-insensitive) |
+| `password` | string | **required**, 8–128 chars, must contain letters and numbers |
+| `role` | string | **required**, `host` or `user` |
+
+Success `201`: `data` = `{ "user": { "id", "name", "email", "role" }, "token": "<bearer token>" }` (the new account is
+logged in). Errors: `400 INVALID_JSON`, `400 VALIDATION_ERROR`, `409 CONFLICT` (email already registered).
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/register -H "Content-Type: application/json" \
+  -d '{"name":"Aysel Mammadova","email":"aysel@example.com","password":"secret123","role":"host"}'
+```
+```json
+{
+  "success": true,
+  "message": "Account created successfully.",
+  "data": { "user": { "id": "usr_1001", "name": "Aysel Mammadova", "email": "aysel@example.com", "role": "host" },
+            "token": "pX3…" }
+}
+```
+
+**`POST /api/v1/auth/login`** (public). Body `{ "email": "...", "password": "..." }`. Success `200`: same `data` as
+register. Errors: `400 VALIDATION_ERROR` (missing fields), `401 UNAUTHORIZED` "Invalid email or password." (the same
+message for an unknown email and a wrong password, so emails cannot be probed).
+
+**`GET /api/v1/auth/me`** (token). Success `200`: `data` = `{ "id", "name", "email", "role" }`. Errors: `401`.
+
+**`POST /api/v1/auth/logout`** (token). Ends the session: the token stops working. Success `200`, `data: null`.
+Predefined demo tokens stay valid. Errors: `401`.
 
 ### 4.1 `GET /api/v1/greeting` — HTML welcome page
 - **Auth:** none. **Response:** `200`, `Content-Type: text/html; charset=utf-8`.
 - Shows project info, team (name, student ID, contribution), every endpoint, and API status/version.
 
 ### 4.2 `GET /api/v1/apartments` — list
-- **Headers:** `Authorization: Bearer <token>` (any role). Regular users get only their own; admin gets all.
+- **Headers:** `Authorization: Bearer <token>` (any role). Hosts get only their own; users and admin get all.
 - **Query parameters** (all optional; unknown ones are rejected):
 
 | Param | Type | Default | Rule |
@@ -92,9 +167,10 @@ Booleans are not accepted as integers; numbers sent as strings are rejected.
 | `page` | int | 1 | ≥ 1 |
 | `perPage` | int | 10 | 1–50 |
 | `city` | string | – | case-insensitive exact match |
-| `propertyType` | string | – | one of the allowed types |
-| `minGuests` | int | – | 1–16; `guests >= minGuests` |
-| `ownerId` | string | – | admin: any owner. Regular user: only their own id, otherwise `403` |
+| `propertyType` | string | – | one of the allowed property types (URL-encode spaces) |
+| `roomType` | string | – | one of the allowed room types, e.g. `Entire%20home%2Fapt` |
+| `minAccommodates` | int | – | 1–16; `accommodates >= minAccommodates` |
+| `ownerId` | string | – | admin and users: any owner. Host: only their own id, otherwise `403` |
 
 - **Success `200`** — data array + `meta`.
 - **Errors:** `401 UNAUTHORIZED`, `400 VALIDATION_ERROR` (bad query), `403 FORBIDDEN`, `405` for unsupported methods.
@@ -108,8 +184,9 @@ curl "http://127.0.0.1:8000/api/v1/apartments?perPage=1" -H "Authorization: Bear
   "message": "Apartments retrieved successfully.",
   "data": [
     { "id": "apt_101", "ownerId": "user-a", "title": "Sunny flat near Fountain Square", "city": "Baku",
-      "propertyType": "apartment", "guests": 4, "bedrooms": 2, "bathrooms": 1,
-      "amenities": ["wifi", "kitchen", "air_conditioning"],
+      "propertyType": "Entire rental unit", "roomType": "Entire home/apt", "accommodates": 4,
+      "bedrooms": 2, "beds": 2, "bathrooms": 1.0, "amenities": ["Wifi", "Kitchen", "Air conditioning"],
+      "hostIsSuperhost": true, "numberOfReviews": 42, "reviewScoresRating": 4.8, "latitude": null, "longitude": null,
       "description": "Bright 2-bedroom flat in the city centre.", "nightlyPrice": 65.0,
       "createdAt": "2026-10-01T09:00:00Z", "updatedAt": "2026-10-01T09:00:00Z" }
   ],
@@ -138,19 +215,21 @@ curl http://127.0.0.1:8000/api/v1/apartments/apt_201 -H "Authorization: Bearer u
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/apartments \
   -H "Authorization: Bearer user-a-token" -H "Content-Type: application/json" \
-  -d '{"title":"Balcony studio","city":"Baku","propertyType":"studio","guests":2,"bedrooms":0,"bathrooms":1,"amenities":["wifi","balcony"],"nightlyPrice":52.5}'
+  -d '{"title":"Balcony studio","city":"Baku","propertyType":"Entire rental unit","roomType":"Entire home/apt","accommodates":2,"bedrooms":0,"beds":1,"bathrooms":1,"amenities":["Wifi","Patio or balcony"],"nightlyPrice":52.5}'
 ```
 ```json
 {
   "success": true,
   "message": "Apartment created successfully.",
   "data": { "id": "apt_1001", "ownerId": "user-a", "title": "Balcony studio", "city": "Baku",
-            "propertyType": "studio", "guests": 2, "bedrooms": 0, "bathrooms": 1,
-            "amenities": ["wifi", "balcony"], "description": null, "nightlyPrice": 52.5,
-            "createdAt": "2026-11-19T11:19:52Z", "updatedAt": "2026-11-19T11:19:52Z" }
+            "propertyType": "Entire rental unit", "roomType": "Entire home/apt", "accommodates": 2,
+            "bedrooms": 0, "beds": 1, "bathrooms": 1.0, "amenities": ["Wifi", "Patio or balcony"],
+            "hostIsSuperhost": false, "numberOfReviews": 0, "reviewScoresRating": null,
+            "latitude": null, "longitude": null, "description": null, "nightlyPrice": 52.5,
+            "createdAt": "2026-11-25T12:38:57Z", "updatedAt": "2026-11-25T12:38:57Z" }
 }
 ```
-Validation failure example (`400`), body `{"title":"ab","guests":"2","color":"red"}`:
+Validation failure example (`400`), body `{"title":"ab","guests":"2","color":"red"}` (long lists shortened with `…`):
 ```json
 {
   "success": false,
@@ -158,13 +237,16 @@ Validation failure example (`400`), body `{"title":"ab","guests":"2","color":"re
     "code": "VALIDATION_ERROR",
     "message": "The request contains invalid or missing fields.",
     "details": [
-      { "field": "color", "message": "Unknown field. Allowed fields: title, city, propertyType, guests, bedrooms, bathrooms, amenities, description, nightlyPrice." },
+      { "field": "guests", "message": "Unknown field. Allowed fields: title, city, propertyType, roomType, accommodates, bedrooms, beds, bathrooms, amenities, hostIsSuperhost, numberOfReviews, reviewScoresRating, latitude, longitude, description, nightlyPrice." },
+      { "field": "color", "message": "Unknown field. Allowed fields: …" },
       { "field": "title", "message": "Title is required and must contain at least 3 characters." },
       { "field": "city", "message": "City is required and must contain at least 2 characters." },
-      { "field": "propertyType", "message": "Property type is required and must be one of: apartment, studio, house, loft." },
-      { "field": "guests", "message": "Guests must be an integer." },
+      { "field": "propertyType", "message": "Property type is required and must be one of: Entire rental unit, Entire home, …" },
+      { "field": "roomType", "message": "Room type is required and must be one of: Entire home/apt, Private room, Shared room, Hotel room." },
+      { "field": "accommodates", "message": "Accommodates is required and must be an integer between 1 and 16." },
       { "field": "bedrooms", "message": "Bedrooms is required and must be an integer between 0 and 10." },
-      { "field": "bathrooms", "message": "Bathrooms is required and must be an integer between 1 and 10." }
+      { "field": "beds", "message": "Beds is required and must be an integer between 0 and 20." },
+      { "field": "bathrooms", "message": "Bathrooms is required and must be a number between 0 and 10." }
     ]
   }
 }
@@ -172,7 +254,8 @@ Validation failure example (`400`), body `{"title":"ab","guests":"2","color":"re
 
 ### 4.5 `PUT /api/v1/apartments/{id}` — replace
 - **Headers:** `Authorization: Bearer <token>`, `Content-Type: application/json`. **Path:** `id`. **Body:** full apartment (same rules as POST).
-- `PUT` **replaces** the apartment: optional fields not sent (`amenities`, `description`, `nightlyPrice`) are reset to their defaults.
+- `PUT` **replaces** the apartment: optional fields not sent (`amenities`, `hostIsSuperhost`, `numberOfReviews`,
+  `reviewScoresRating`, `latitude`, `longitude`, `description`, `nightlyPrice`) are reset to their defaults.
   `id`, `ownerId`, `createdAt` are preserved (admin editing a user's apartment does not change its owner).
 - **Success `200`** — updated apartment.
 - **Errors:** `401`; `404 NOT_FOUND`; `400 INVALID_JSON`; `400 VALIDATION_ERROR`; `409 CONFLICT` (title already used by the same owner on another apartment).
@@ -180,7 +263,7 @@ Validation failure example (`400`), body `{"title":"ab","guests":"2","color":"re
 ```bash
 curl -X PUT http://127.0.0.1:8000/api/v1/apartments/apt_101 \
   -H "Authorization: Bearer user-a-token" -H "Content-Type: application/json" \
-  -d '{"title":"Sunny flat (renovated)","city":"Baku","propertyType":"apartment","guests":4,"bedrooms":2,"bathrooms":1,"nightlyPrice":72}'
+  -d '{"title":"Sunny flat (renovated)","city":"Baku","propertyType":"Entire rental unit","roomType":"Entire home/apt","accommodates":4,"bedrooms":2,"beds":2,"bathrooms":1,"nightlyPrice":72}'
 ```
 Response `200`: `{"success": true, "message": "Apartment updated successfully.", "data": { …updated apartment… }}`
 
@@ -188,6 +271,94 @@ Response `200`: `{"success": true, "message": "Apartment updated successfully.",
 - **Headers:** `Authorization: Bearer <token>`. **Path:** `id`.
 - **Success `200`:** `{ "success": true, "message": "Apartment deleted successfully.", "data": null }`
 - **Errors:** `401`; `404 NOT_FOUND`.
+
+---
+
+### 4.7 `POST /api/v1/estimates` — estimate a nightly price
+Estimates a fair nightly price for apartment details that do not have to be saved. The frontend uses it for the
+price estimator and the live **what-if analysis** (each change in the form sends a new request).
+
+- **Headers:** `Authorization: Bearer <token>` (host or admin; `user` accounts get `403`), `Content-Type: application/json`.
+- **Body:**
+
+| Field | Type | Rules |
+|---|---|---|
+| `city`, `propertyType`, `roomType`, `accommodates`, `bedrooms`, `beds`, `bathrooms` | | **required**, same rules as the apartment object |
+| `amenities`, `hostIsSuperhost`, `numberOfReviews`, `reviewScoresRating`, `latitude`, `longitude` | | optional, same rules and defaults as the apartment object |
+| `season` | string | optional, `low` \| `mid` \| `high` (default `mid`) |
+| `nightlyPrice` | number \| null | optional, 1–10000. If sent, the response says whether it is fair. |
+
+- **Success `200`** — the estimate object:
+
+| Field | Meaning |
+|---|---|
+| `estimatedPrice`, `currency` | Fair nightly price (rounded, USD) |
+| `priceRange` | `{min, max}`, the fair price range |
+| `confidence` | `high` / `medium` / `low` (`low` = no market data for this city) |
+| `factors[]` | `{feature, label, impact}`, how much each feature adds (+) or removes (−), in USD |
+| `comparables[]` | the 5 most similar market listings with a `similarity` score (0–100) |
+| `suggestions[]` | up to 3 missing amenities with the biggest `estimatedIncrease` |
+| `summary` | plain-language explanation (placeholder until the LLM explanation is added) |
+| `currentPrice`, `priceStatus` | the sent `nightlyPrice` and `underpriced` / `fair` / `overpriced` (or `null`) |
+| `model` | name of the estimator in use (`baseline-comparables-v2`) |
+| `input` | the features that were used (API field names) |
+| `modelInput` | the same features keyed by **dataset column name** (`property_type`, `room_type`, `host_is_superhost` as `"t"`/`"f"`, …). This is the row the trained model will receive. |
+
+- **Errors:** `401 UNAUTHORIZED`; `403 FORBIDDEN` (`user` account); `400 INVALID_JSON`; `400 VALIDATION_ERROR` (with `details`).
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/estimates \
+  -H "Authorization: Bearer user-a-token" -H "Content-Type: application/json" \
+  -d '{"city":"Baku","propertyType":"Entire rental unit","roomType":"Entire home/apt","accommodates":4,"bedrooms":2,"beds":2,"bathrooms":1,"amenities":["Wifi","Kitchen"],"nightlyPrice":65}'
+```
+```json
+{
+  "success": true,
+  "message": "Price estimated successfully.",
+  "data": {
+    "estimatedPrice": 74.0, "currency": "USD", "priceRange": { "min": 67.0, "max": 82.0 },
+    "season": "mid", "confidence": "high",
+    "factors": [ { "feature": "city", "label": "Location (Baku)", "impact": 40.0 },
+                 { "feature": "bedrooms", "label": "2 bedrooms", "impact": 24.0 }, "…" ],
+    "comparables": [ { "id": "mkt_013", "title": "Bright apartment in Baku", "nightlyPrice": 127.0, "similarity": 72, "…": "…" } ],
+    "suggestions": [ { "amenity": "Pool", "label": "Pool", "estimatedIncrease": 22.0 }, "…" ],
+    "summary": "Entire rental unit (Entire home/apt) in Baku for 4 guests: estimated at about $74 per night, …",
+    "currentPrice": 65.0, "priceStatus": "underpriced",
+    "model": { "name": "baseline-comparables-v2", "note": "…" },
+    "input": { "city": "Baku", "propertyType": "Entire rental unit", "roomType": "Entire home/apt", "…": "…" },
+    "modelInput": { "city": "Baku", "property_type": "Entire rental unit", "room_type": "Entire home/apt",
+                    "accommodates": 4, "bedrooms": 2, "beds": 2, "bathrooms": 1.0, "amenities": ["Wifi", "Kitchen"],
+                    "host_is_superhost": "f", "number_of_reviews": 0, "review_scores_rating": null,
+                    "latitude": null, "longitude": null }
+  }
+}
+```
+
+**How the baseline estimator works** (`app/pricing.py`). This stands in until the ML model trained on the Kaggle
+dataset is ready. An additive model gives each feature (location, room type, property type, bedrooms, bathrooms, guests, beds,
+amenities, Superhost, review rating) a value, and those values are the `factors`. The 5 most
+similar reference listings (`app/market_data.py`) are selected. Each one's price is adjusted for its feature
+differences from the requested apartment, and the adjusted prices are averaged, weighted by similarity. Finally a
+season multiplier is applied (low ×0.85, high ×1.2). The range width comes from how much the comparables disagree,
+between ±10% and ±35%.
+
+### 4.8 `GET /api/v1/apartments/{id}/estimate` — estimate a saved apartment
+- **Headers:** `Authorization: Bearer <token>`. **Path:** `id`. **Query:** optional `season` (`low` | `mid` | `high`).
+- Same rules as `GET /apartments/{id}`: a host gets `404` for another host's apartment; users may view the estimate
+  of any apartment.
+- **Success `200`** — the estimate object (4.7) plus `apartmentId`. `currentPrice` / `priceStatus` compare the
+  apartment's saved `nightlyPrice` with the estimate.
+- **Errors:** `401`; `404 NOT_FOUND`; `400 VALIDATION_ERROR` (unknown query parameter or invalid `season`).
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "Authorization: Bearer user-a-token"
+```
+
+### 4.9 `GET /api/v1/options` — form options
+- **Auth:** none (contains no user data).
+- **Success `200`:** `data` = `{ propertyTypes[], roomTypes[], amenities[{value,label}], seasons[], cities[], currency }`
+  (dataset values).
+  The frontend builds its select boxes and amenity chips from this, so they always match the server's validation rules.
 
 ---
 
@@ -199,10 +370,15 @@ Response `200`: `{"success": true, "message": "Apartment updated successfully.",
 | 201 | `POST /apartments` with a valid body |
 | 400 | `POST /apartments` with `{}` or with broken JSON; `GET /apartments?page=0` |
 | 401 | any `/apartments` call with no token or `Bearer wrong` |
-| 403 | `GET /apartments?ownerId=user-b` as user A |
+| 403 | `GET /apartments?ownerId=user-b` as host A; `POST`/`PUT`/`DELETE /apartments…` or `POST /estimates` with `guest-token` |
+| 201 | `POST /auth/register` with a new email |
+| 401 | `POST /auth/login` with a wrong password |
 | 404 | `GET /apartments/apt_999`; user A → `GET /apartments/apt_201` |
 | 405 | `PATCH /apartments/apt_101`; `DELETE /apartments` |
 | 409 | `POST` a title user A already has ("Cosy studio by the Boulevard") |
+| 200 | `POST /estimates` with valid features; `GET /apartments/apt_101/estimate` as user A |
+| 400 | `POST /estimates` with `{"season":"winter"}`; `GET /apartments/apt_101/estimate?foo=1` |
+| 404 | user A → `GET /apartments/apt_201/estimate` |
 
 ## 6. Mock data
 

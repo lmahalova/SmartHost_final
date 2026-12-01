@@ -18,7 +18,8 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 ## 2. Implemented Features
 
 - REST API supporting apartment CRUD operations.
-- Mock bearer-token authentication.
+- Account registration and email/password login for hosts and users (bearer session tokens; the Assignment 2
+  predefined tokens still work for the demo accounts).
 - Role-based authorization for regular users and administrators.
 - Input validation for apartment data and query parameters.
 - Apartment filtering and pagination.
@@ -26,6 +27,11 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 - In-memory storage with six predefined apartments.
 - Responsive HTML greeting page containing project information, contributors, API endpoints, and status.
 - Interactive API documentation through FastAPI Swagger UI.
+- Listing features aligned with the Kaggle
+  [Airbnb Rental Price Prediction](https://www.kaggle.com/competitions/rental-price-predict/data) dataset
+  (`property_type`, `room_type`, `accommodates`, `bedrooms`, `beds`, `bathrooms`, `amenities`,
+  `host_is_superhost`, `number_of_reviews`, `review_scores_rating`, `latitude`, `longitude`), so the
+  trained price model can use exactly what hosts enter. See `app/dataset_schema.py` and section 3 of `docs/API.md`.
 
 ## 3. Technologies Used
 
@@ -43,15 +49,33 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 SmartHost_final/
 ├── app/
 │   ├── __init__.py
+│   ├── accounts.py        # registration, login, password hashing, sessions
 │   ├── auth.py
 │   ├── config.py
+│   ├── dataset_schema.py  # listing features = Kaggle dataset columns
 │   ├── errors.py
 │   ├── greeting.py
 │   ├── main.py
+│   ├── market_data.py     # reference listings used for comparables
+│   ├── pricing.py         # baseline price estimator
 │   ├── responses.py
 │   ├── service.py
 │   ├── store.py
 │   └── validation.py
+├── frontend/              # React + Vite user interface
+│   ├── src/
+│   │   ├── components/    # AuthPage, ApartmentList, ApartmentForm, PriceDialog, Estimator, EstimateResult, FeatureFields, fields
+│   │   ├── auth.css       # login / registration and user view styles
+│   │   ├── api.js         # REST client for the backend
+│   │   ├── App.jsx
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── tests/
+│   ├── test_apartments.py
+│   ├── test_auth.py
+│   └── test_estimates.py
 ├── docs/
 │   ├── API.md
 ├── postman/
@@ -121,27 +145,71 @@ http://127.0.0.1:8000
 - Swagger UI: http://127.0.0.1:8000/docs
 - OpenAPI specification: http://127.0.0.1:8000/openapi.json
 
-## 6. Authentication and Authorization
+### Step 6 — Run the frontend
 
-The API uses predefined bearer tokens instead of real user accounts.
+Requires Node.js 18 or newer. Keep the backend running and, in a second terminal:
 
-| User | Bearer Token | Permissions |
-|---|---|---|
-| User A | `user-a-token` | Manage their own apartments |
-| User B | `user-b-token` | Manage their own apartments |
-| Administrator | `admin-token` | Manage all apartments |
-
-Include the token in the Authorization header:
-
-```http
-Authorization: Bearer user-a-token
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-Regular users cannot access, modify, or delete apartments belonging to other users.
+Open http://localhost:5173. The Vite dev server forwards every `/api` request to the backend on
+`http://127.0.0.1:8000`. If your backend uses another address, set `SMARTHOST_API_URL`
+(for example `SMARTHOST_API_URL=http://127.0.0.1:8001 npm run dev`).
 
-Administrators can view and manage apartments belonging to any user.
+The app opens on a **log in / create account** page. Register as a **host** or a **user**, or use one of the demo
+accounts listed there (password `demo1234`). What you see depends on the role:
 
-For individual apartment requests, attempts to access another user's apartment return `404 Not Found` to avoid revealing the existence of inaccessible resources.
+- **Hosts** get **My apartments** (list, filter, add, edit and delete their own apartments, with form validation that
+  shows the server's field errors) and the **Price estimator**. Other hosts' apartments are not visible.
+- **Users** get **Browse apartments**: every listed apartment, read-only. **View price** shows the listed price next to
+  the estimated fair price, with the explanation and similar listings.
+- **Administrators** see and manage every apartment.
+
+Pages for hosts:
+
+- **Price estimator**: shows the estimated nightly price, the fair range, why the price is what it is and similar
+  listings. Every change in the form updates the estimate (what-if analysis). When an apartment is opened
+  from its card, the page shows how much each change would add or remove, and the estimate can be saved as the
+  apartment's price with one click.
+
+### Step 7 — Run the tests
+
+```bash
+python -m pytest
+```
+
+## 6. Authentication and Authorization
+
+Users register (`POST /api/v1/auth/register`) or log in (`POST /api/v1/auth/login`) with email and password and
+receive a bearer token. Include it in the Authorization header:
+
+```http
+Authorization: Bearer <token>
+```
+
+| Role | Permissions |
+|---|---|
+| `host` | Create, view, update and delete **their own** apartments; price estimator |
+| `user` | View **all** apartments, their prices and estimated prices; cannot create, update or delete (`403`) |
+| `admin` | View and manage all apartments (cannot be registered) |
+
+Demo accounts (password `demo1234`); their predefined tokens from Assignment 2 still work without logging in:
+
+| Account | Email | Role | Predefined token |
+|---|---|---|---|
+| Host A | `host.a@smarthost.test` | host | `user-a-token` |
+| Host B | `host.b@smarthost.test` | host | `user-b-token` |
+| Demo Guest | `guest@smarthost.test` | user | `guest-token` |
+| Administrator | `admin@smarthost.test` | admin | `admin-token` |
+
+Hosts cannot access, modify, or delete apartments belonging to other hosts: those requests return `404 Not Found`
+to avoid revealing the existence of inaccessible resources.
+
+Passwords are stored only as salted PBKDF2-SHA256 hashes. Accounts and sessions are kept in memory like the
+apartments, so registered accounts and logins are reset when the server restarts.
 
 ## 7. API Endpoints
 
@@ -150,13 +218,20 @@ All apartment endpoints require bearer-token authentication.
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/greeting` | Display the public HTML greeting page |
+| POST | `/api/v1/auth/register` | Create a host or user account (returns a token) |
+| POST | `/api/v1/auth/login` | Log in with email and password (returns a token) |
+| GET | `/api/v1/auth/me` | The logged-in account |
+| POST | `/api/v1/auth/logout` | End the current session |
 | GET | `/api/v1/apartments` | List accessible apartments |
 | GET | `/api/v1/apartments/{apt_id}` | Retrieve an apartment by ID |
 | POST | `/api/v1/apartments` | Create a new apartment |
 | PUT | `/api/v1/apartments/{apt_id}` | Replace an existing apartment |
 | DELETE | `/api/v1/apartments/{apt_id}` | Delete an apartment |
+| GET | `/api/v1/apartments/{apt_id}/estimate` | Estimate the nightly price of a saved apartment (`?season=low\|mid\|high`) |
+| POST | `/api/v1/estimates` | Estimate a nightly price from apartment details (used for what-if analysis) |
+| GET | `/api/v1/options` | Public form options: property types, room types, amenities, seasons, cities |
 
-The apartment listing endpoint supports pagination and filters including `page`, `perPage`, `city`, `propertyType`, `minGuests`, and `ownerId`.
+The apartment listing endpoint supports pagination and filters including `page`, `perPage`, `city`, `propertyType`, `roomType`, `minAccommodates`, and `ownerId`.
 
 ## 8. Example API Requests
 
@@ -185,11 +260,14 @@ curl -X POST http://127.0.0.1:8000/api/v1/apartments \
 -d '{
   "title": "Modern Apartment in Baku",
   "city": "Baku",
-  "propertyType": "apartment",
-  "guests": 4,
+  "propertyType": "Entire rental unit",
+  "roomType": "Entire home/apt",
+  "accommodates": 4,
   "bedrooms": 2,
+  "beds": 2,
   "bathrooms": 1,
-  "amenities": ["wifi", "kitchen"],
+  "amenities": ["Wifi", "Kitchen"],
+  "hostIsSuperhost": false,
   "description": "Comfortable apartment in the city center.",
   "nightlyPrice": 85
 }'
@@ -317,11 +395,16 @@ git log --oneline --all
 
 This is an educational prototype developed for Assignment 2.
 
-- Authentication is simulated using predefined tokens.
+- Accounts and login sessions are stored in memory and reset when the server restarts (no database yet).
 - Apartment records are stored in memory.
 - No external database is connected.
-- Machine learning pricing functionality is not implemented in this assignment.
-- The AI assistant is planned for future development.
+- Price estimates come from a transparent baseline estimator (comparable listings plus per-feature adjustments) over
+  42 dataset-style reference listings in `app/market_data.py`. It will be replaced by the ML model trained on the
+  Kaggle dataset; the estimate response already contains `modelInput`, the listing keyed by dataset column name.
+- The allowed `property_type` and `amenities` values are the standard Inside Airbnb values. They should be checked
+  against `airbnb_train.csv` once it is downloaded, and the dataset's cities should be compared with the cities
+  SmartHost users enter.
+- The plain-language explanation is generated from a template. The LLM-based AI explanation is planned for future development.
 
 ## 14. Demonstration
 
