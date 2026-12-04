@@ -55,12 +55,17 @@
 - Developed project configuration and endpoint descriptions.
 - Implemented the responsive HTML greeting page.
 - Prepared API documentation and usage instructions.
+- Implemented Telegram error alerts for developers: unexpected 500 errors, request IDs, repeat suppression and tests.
 
 **Main files:**
 - `app/errors.py`
 - `app/responses.py`
 - `app/config.py`
 - `app/greeting.py`
+- `app/alerts.py`
+- `tests/test_alerts.py`
+- `tests/conftest.py`
+- `.env.example`
 - `README.md`
 - `CONTRIBUTORS.md`
 - `docs/API.md`
