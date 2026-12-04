@@ -9,9 +9,10 @@ from typing import Optional
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import accounts, pricing, service
+from . import accounts, alerts, pricing, service
 from .auth import User, authenticate, bearer_token
 from .config import API_VERSION, PROJECT_NAME
 from .dataset_schema import REQUIRED_FEATURES
@@ -100,9 +101,16 @@ async def handle_framework_validation(request: Request, exc: RequestValidationEr
 
 @app.exception_handler(Exception)
 async def handle_unexpected(request: Request, exc: Exception):
-    logger.exception("Unhandled error")  # full detail only in the server log
+    request_id = alerts.new_request_id()
+    logger.exception("Unhandled error (request %s)", request_id)  # full detail only in the server log
+    # Telegram alert for the developers (off unless configured); sent after the response, never blocks it.
+    alert = alerts.alerter.prepare(method=request.method,
+                                   route=alerts.route_template(request.scope, request.url.path),
+                                   exc=exc, request_id=request_id)
     return JSONResponse(status_code=500,
-                        content=error_body("INTERNAL_ERROR", "An unexpected error occurred. Please try again later."))
+                        content=error_body("INTERNAL_ERROR", "An unexpected error occurred. Please try again later."),
+                        headers={"X-Request-ID": request_id},
+                        background=BackgroundTask(alerts.alerter.deliver, alert) if alert else None)
 
 
 # ------------------------------------------------------------------ auth ----
