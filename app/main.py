@@ -3,6 +3,7 @@
 All real logic lives in service.py / validation.py / auth.py.
 """
 import logging
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, Request
@@ -15,6 +16,7 @@ from . import accounts, alerts, pricing, service
 from .auth import User, authenticate, bearer_token
 from .config import API_VERSION, PROJECT_NAME
 from .dataset_schema import REQUIRED_FEATURES
+from .database import initialize_application
 from .errors import ApiError
 from .greeting import render_greeting
 from .responses import error_body, success_body
@@ -22,7 +24,14 @@ from .validation import APARTMENT_BODY_SCHEMA, parse_json_body
 
 logger = logging.getLogger("smarthost")
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_application()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=f"{PROJECT_NAME} API",
     version="1.0.0",
     description="Register / log in at /api/v1/auth to get a bearer token. Roles: host (manages own "

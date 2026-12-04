@@ -16,12 +16,8 @@ FEATURES = {k: v for k, v in APT.items() if k != "title"}
 
 
 @pytest.fixture(autouse=True)
-def fresh_state():
-    store.reset()
-    accounts.reset()
+def fresh_state(demo_db):
     yield
-    store.reset()
-    accounts.reset()
 
 
 def register(name="Aysel", email="aysel@example.com", password="secret123", role="host"):
@@ -106,7 +102,10 @@ def test_me_requires_token():
 
 
 # --------------------------------------------------------- guest (user) ----
-def test_guest_sees_all_apartments_and_their_estimates():
+def test_guest_sees_all_apartments_and_their_estimates(market_db):
+    from app.database import connect_db
+    with connect_db() as conn:
+        conn.execute("UPDATE apartments SET city = 'London' WHERE id = 'apt_201'")
     r = client.get("/api/v1/apartments", headers=GUEST)
     assert r.status_code == 200
     assert r.json()["meta"]["total"] == 6
@@ -139,7 +138,7 @@ def test_registered_guest_is_read_only():
 
 
 # ------------------------------------------------------------------ hosts ----
-def test_new_host_manages_only_own_apartments():
+def test_new_host_manages_only_own_apartments(market_db):
     headers = bearer(register())
     assert client.get("/api/v1/apartments", headers=headers).json()["meta"]["total"] == 0
 
@@ -149,7 +148,7 @@ def test_new_host_manages_only_own_apartments():
     assert client.get("/api/v1/apartments", headers=headers).json()["meta"]["total"] == 1
     assert client.put(f"/api/v1/apartments/{apt_id}", json={**APT, "title": "My flat 2"},
                       headers=headers).status_code == 200
-    assert client.post("/api/v1/estimates", json=FEATURES, headers=headers).status_code == 200
+    assert client.post("/api/v1/estimates", json={**FEATURES, "city": "London"}, headers=headers).status_code == 200
 
     # other hosts' apartments stay hidden and cannot be changed
     assert client.get("/api/v1/apartments/apt_101", headers=headers).status_code == 404

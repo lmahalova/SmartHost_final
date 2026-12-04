@@ -23,18 +23,16 @@ computation, not the API.
 import math
 from typing import Optional
 
-from .dataset_schema import AMENITIES, PROPERTY_TYPES, ROOM_TYPES, to_dataset_row
+from .dataset_schema import AMENITIES, CITIES, PROPERTY_TYPES, PROPERTY_TYPES_BY_ROOM, ROOM_TYPES, to_dataset_row
 from .errors import ApiError
-from .market_data import MARKET_LISTINGS
+from .market_data import market_candidates
 from .validation import FEATURE_FIELDS, validate_features, validate_nightly_price
 
-MODEL_NAME = "baseline-comparables-v2"
-CURRENCY = "USD"
+MODEL_NAME = "baseline-sqlite-comparables-v3"
+CURRENCY = "UNVERIFIED"
 COMPARABLE_COUNT = 5
 
 # ------------------------------------------------------- model coefficients --
-CITY_BASE = {"Baku": 40.0, "Gabala": 34.0, "Quba": 30.0, "Shamakhi": 30.0,
-             "Sheki": 28.0, "Ganja": 26.0, "Lankaran": 25.0}
 UNKNOWN_CITY_BASE = 30.0
 ROOM_TYPE_ADJUSTMENT = {"Entire home/apt": 0.0, "Private room": -15.0,
                         "Shared room": -25.0, "Hotel room": -5.0}
@@ -68,7 +66,7 @@ ESTIMATE_FIELDS = FEATURE_FIELDS + ("season", "nightlyPrice")
 
 # --------------------------------------------------------------- validation --
 def _canonical_city(city: str) -> Optional[str]:
-    for known in CITY_BASE:
+    for known in CITIES:
         if known.lower() == city.lower():
             return known
     return None
@@ -119,9 +117,9 @@ def _feature_values(f: dict) -> list:
     """Additive model: one (feature, label, value) entry per contributing feature."""
     city = _canonical_city(f["city"])
     parts = [
-        ("city", f"Location ({city or f['city']})", CITY_BASE[city] if city else UNKNOWN_CITY_BASE),
+        ("city", f"Location ({city or f['city']})", UNKNOWN_CITY_BASE),
         ("roomType", f"Room type ({f['roomType']})", ROOM_TYPE_ADJUSTMENT[f["roomType"]]),
-        ("propertyType", f"Property type ({f['propertyType']})", PROPERTY_TYPE_ADJUSTMENT[f["propertyType"]]),
+        ("propertyType", f"Property type ({f['propertyType']})", PROPERTY_TYPE_ADJUSTMENT.get(f["propertyType"], 0.0)),
     ]
     if f["bedrooms"]:
         parts.append(("bedrooms", _plural(f["bedrooms"], "bedroom"), PER_BEDROOM * f["bedrooms"]))
@@ -135,7 +133,7 @@ def _feature_values(f: dict) -> list:
     if extra_beds > 0:
         parts.append(("beds", _plural(f["beds"], "bed"), PER_EXTRA_BED * extra_beds))
     for a in f.get("amenities", []):
-        parts.append((f"amenity:{a}", a, AMENITY_PREMIUM[a]))
+        parts.append((f"amenity:{a}", a, AMENITY_PREMIUM.get(a, 0.0)))
     if f.get("hostIsSuperhost"):
         parts.append(("hostIsSuperhost", "Superhost", SUPERHOST_PREMIUM))
     rating = f.get("reviewScoresRating")
@@ -173,7 +171,7 @@ def estimate(features: dict) -> dict:
     multiplier = SEASONS[season]
     model_value = _model_value(features)
 
-    ranked = sorted(MARKET_LISTINGS, key=lambda l: (_distance(features, l), l["id"]))[:COMPARABLE_COUNT]
+    ranked = sorted(market_candidates(features["city"]), key=lambda l: (_distance(features, l), l["id"]))[:COMPARABLE_COUNT]
     weights, adjusted, comparables = [], [], []
     for listing in ranked:
         d = _distance(features, listing)
@@ -204,12 +202,12 @@ def estimate(features: dict) -> dict:
     owned = set(features.get("amenities", []))
     suggestions = sorted(
         ({"amenity": a, "label": a, "estimatedIncrease": _money(AMENITY_PREMIUM[a] * multiplier)}
-         for a in AMENITIES if a not in owned),
+         for a in AMENITIES if a not in owned and a in AMENITY_PREMIUM),
         key=lambda s: (-s["estimatedIncrease"], s["amenity"]))[:3]
 
     city_known = _canonical_city(features["city"]) is not None
     same_city = sum(1 for c in comparables if c["city"].lower() == features["city"].lower())
-    if not city_known:
+    if not city_known or comparables[0]["similarity"] < 50:
         confidence = "low"
     elif same_city >= 3 and comparables[0]["similarity"] >= 70:
         confidence = "high"
@@ -228,12 +226,12 @@ def estimate(features: dict) -> dict:
         "suggestions": suggestions,
         "summary": _summary(features, price, factors, len(comparables), city_known),
         "model": {"name": MODEL_NAME,
-                  "note": "Baseline estimator based on comparable listings; will be replaced by "
-                          "the ML model trained on the Kaggle Airbnb dataset."},
+                  "note": "Historical Kaggle prices; currency not verified. This is a heuristic, not a trained ML model. "
+                          "Season and feature adjustments are provisional; price comparison with USD is disabled."},
         "input": {k: features.get(k) for k in FEATURE_FIELDS},
         "modelInput": to_dataset_row(features),
         "currentPrice": current,
-        "priceStatus": _price_status(current, price_range),
+        "priceStatus": None,
     }
 
 
@@ -254,7 +252,7 @@ def _summary(features: dict, price: float, factors: list, n_comps: int, city_kno
     up = [f["label"] for f in drivers if f["impact"] > 0][:2]
     down = [f["label"] for f in drivers if f["impact"] < 0][:1]
     text = (f"{features['propertyType']} ({features['roomType']}) in {features['city']} for "
-            f"{_plural(features['accommodates'], 'guest')}: estimated at about ${round(price)} per night, "
+            f"{_plural(features['accommodates'], 'guest')}: estimated at about {round(price)} dataset price units per night, "
             f"based on {n_comps} comparable listings.")
     if up:
         text += " The price is pushed up mostly by: " + ", ".join(up) + "."
@@ -273,6 +271,8 @@ def form_options() -> dict:
         "roomTypes": list(ROOM_TYPES),
         "amenities": [{"value": a, "label": a} for a in AMENITIES],
         "seasons": list(SEASONS),
-        "cities": sorted(CITY_BASE),
+        "cities": list(CITIES),
+        "datasetCities": list(CITIES),
+        "propertyTypesByRoom": PROPERTY_TYPES_BY_ROOM,
         "currency": CURRENCY,
     }

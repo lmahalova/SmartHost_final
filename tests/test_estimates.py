@@ -10,15 +10,16 @@ client = TestClient(app)
 A = {"Authorization": "Bearer user-a-token"}
 ADMIN = {"Authorization": "Bearer admin-token"}
 
-BASE = {"city": "Baku", "propertyType": "Entire rental unit", "roomType": "Entire home/apt",
+BASE = {"city": "London", "propertyType": "Entire rental unit", "roomType": "Entire home/apt",
         "accommodates": 4, "bedrooms": 2, "beds": 2, "bathrooms": 1, "amenities": ["Wifi", "Kitchen"]}
 
 
 @pytest.fixture(autouse=True)
-def fresh_store():
-    store.reset()
+def fresh_store(market_db):
+    from app.database import connect_db
+    with connect_db() as conn:
+        conn.execute("UPDATE apartments SET city = 'London'")
     yield
-    store.reset()
 
 
 def estimate(body, headers=A):
@@ -38,7 +39,7 @@ def test_options_is_public_and_lists_dataset_values():
     assert data["roomTypes"] == ["Entire home/apt", "Private room", "Shared room", "Hotel room"]
     assert {"value": "Pool", "label": "Pool"} in data["amenities"]
     assert data["seasons"] == ["low", "mid", "high"]
-    assert "Baku" in data["cities"]
+    assert "London" in data["cities"]
 
 
 # ------------------------------------------------------ POST /estimates ----
@@ -52,11 +53,11 @@ def test_estimate_returns_price_range_comparables_and_factors():
     r = estimate(BASE)
     assert r.status_code == 200
     d = r.json()["data"]
-    assert d["currency"] == "USD"
+    assert d["currency"] == "UNVERIFIED"
     assert d["priceRange"]["min"] <= d["estimatedPrice"] <= d["priceRange"]["max"]
     assert len(d["comparables"]) == 5
     assert all(0 < c["similarity"] <= 100 for c in d["comparables"])
-    assert d["comparables"][0]["city"] == "Baku"
+    assert d["comparables"][0]["city"] == "London"
     assert any(f["feature"] == "city" for f in d["factors"])
     assert d["season"] == "mid"
     assert d["priceStatus"] is None
@@ -99,11 +100,11 @@ def test_suggestions_exclude_owned_amenities_and_are_sorted():
     assert increases == sorted(increases, reverse=True)
 
 
-def test_price_status_compares_current_price():
-    d = estimate(BASE).json()["data"]
-    assert estimate({**BASE, "nightlyPrice": 5}).json()["data"]["priceStatus"] == "underpriced"
-    assert estimate({**BASE, "nightlyPrice": 9000}).json()["data"]["priceStatus"] == "overpriced"
-    assert estimate({**BASE, "nightlyPrice": d["estimatedPrice"]}).json()["data"]["priceStatus"] == "fair"
+def test_price_status_disabled_for_unverified_currency():
+    for value in (5, 9000):
+        data = estimate({**BASE, "nightlyPrice": value}).json()["data"]
+        assert data["currentPrice"] == value
+        assert data["priceStatus"] is None
 
 
 def test_half_bathrooms_are_accepted():
@@ -113,10 +114,10 @@ def test_half_bathrooms_are_accepted():
     assert r.json()["error"]["details"][0]["field"] == "bathrooms"
 
 
-def test_unknown_city_still_estimates_with_low_confidence():
-    d = estimate({**BASE, "city": "Atlantis"}).json()["data"]
-    assert d["confidence"] == "low"
-    assert d["estimatedPrice"] > 0
+def test_unknown_city_is_rejected():
+    response = estimate({**BASE, "city": "Atlantis"})
+    assert response.status_code == 400
+    assert response.json()["error"]["details"][0]["field"] == "city"
 
 
 def test_estimate_validation_errors_list_every_field():
@@ -151,7 +152,7 @@ def test_apartment_estimate_for_own_apartment():
     d = r.json()["data"]
     assert d["apartmentId"] == "apt_101"
     assert d["currentPrice"] == 65.0
-    assert d["priceStatus"] in ("underpriced", "fair", "overpriced")
+    assert d["priceStatus"] is None
     assert d["modelInput"]["room_type"] == "Entire home/apt"
 
 

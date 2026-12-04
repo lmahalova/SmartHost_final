@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from app import alerts, service
 from app.main import app
 
+pytestmark = pytest.mark.usefixtures("demo_db")
+
 # raise_server_exceptions=False: get the 500 response the browser would get instead of the exception.
 client = TestClient(app, raise_server_exceptions=False)
 HOST_A = {"Authorization": "Bearer user-a-token"}

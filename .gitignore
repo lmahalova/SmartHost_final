@@ -10,3 +10,12 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+# Raw Kaggle datasets
+data/raw/
+
+# Generated SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
