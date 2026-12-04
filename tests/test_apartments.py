@@ -15,10 +15,8 @@ NEW = {"title": "Balcony studio", "city": "Baku", "propertyType": "Entire rental
 
 
 @pytest.fixture(autouse=True)
-def fresh_store():
-    store.reset()
+def fresh_store(demo_db):
     yield
-    store.reset()
 
 
 def test_list_own_apartments():

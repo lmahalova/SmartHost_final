@@ -16,12 +16,8 @@ FEATURES = {k: v for k, v in APT.items() if k != "title"}
 
 
 @pytest.fixture(autouse=True)
-def fresh_state():
-    store.reset()
-    accounts.reset()
+def fresh_state(demo_db):
     yield
-    store.reset()
-    accounts.reset()
 
 
 def register(name="Aysel", email="aysel@example.com", password="secret123", role="host"):
@@ -107,7 +103,9 @@ def test_me_requires_token():
 
 # --------------------------------------------------------- guest (user) ----
 def test_guest_sees_all_apartments_and_their_estimates(market_db):
-    store.get("apt_201")["city"] = "London"
+    from app.database import connect_db
+    with connect_db() as conn:
+        conn.execute("UPDATE apartments SET city = 'London' WHERE id = 'apt_201'")
     r = client.get("/api/v1/apartments", headers=GUEST)
     assert r.status_code == 200
     assert r.json()["meta"]["total"] == 6

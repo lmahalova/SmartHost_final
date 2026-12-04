@@ -1,5 +1,11 @@
-"""In-memory mock database. Resets every time the server restarts."""
+"""SQLite storage for user-owned apartments (separate from market listings)."""
 import copy
+import json
+import sqlite3
+from uuid import uuid4
+from .database import connect_db
+from .dataset_schema import FEATURE_COLUMNS
+from .errors import ApiError
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -44,37 +50,78 @@ def _seed() -> list:
     # NOTE: "apt_999" is intentionally NOT seeded -> use it to demonstrate 404.
 
 
+COLUMNS = {"id": "id", "ownerId": "owner_id", "title": "title", **FEATURE_COLUMNS,
+           "description": "description", "nightlyPrice": "nightly_price",
+           "createdAt": "created_at", "updatedAt": "updated_at"}
+
+
+def _values(item):
+    return tuple(json.dumps(item[k], ensure_ascii=False) if k == "amenities" else item[k]
+                 for k in COLUMNS)
+
+
+def _item(row):
+    if row is None:
+        return None
+    result = {k: row[v] for k, v in COLUMNS.items()}
+    result["amenities"] = json.loads(result["amenities"])
+    if result["hostIsSuperhost"] is not None:
+        result["hostIsSuperhost"] = bool(result["hostIsSuperhost"])
+    return result
+
+
+_INSERT = f"INSERT INTO apartments ({', '.join(COLUMNS.values())}) VALUES ({', '.join('?' for _ in COLUMNS)})"
+
+
+def seed_demo_apartments(conn):
+    for item in _seed():
+        conn.execute(_INSERT.replace("INSERT INTO", "INSERT OR IGNORE INTO", 1), _values(item))
+
+
+def _write_error(exc):
+    if "UNIQUE constraint failed: apartments.owner_id, apartments.title" in str(exc) or "idx_apartments_owner_title" in str(exc):
+        raise ApiError("CONFLICT", "An apartment with this title already exists for this owner.") from exc
+    raise exc
+
+
 class ApartmentStore:
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self._items = {a["id"]: a for a in _seed()}
-        self._next_number = 1001
-
     def all(self) -> list:
-        return list(self._items.values())
+        with connect_db() as conn:
+            return [_item(row) for row in conn.execute("SELECT * FROM apartments ORDER BY rowid")]
 
     def get(self, apt_id: str) -> Optional[dict]:
-        return self._items.get(apt_id)
+        with connect_db() as conn:
+            return _item(conn.execute("SELECT * FROM apartments WHERE id = ?", (apt_id,)).fetchone())
 
     def insert(self, owner_id: str, data: dict) -> dict:
-        apt_id = f"apt_{self._next_number}"
-        self._next_number += 1
         ts = now_iso()
-        item = {"id": apt_id, "ownerId": owner_id, **data, "createdAt": ts, "updatedAt": ts}
-        self._items[apt_id] = item
+        item = {"id": f"apt_{uuid4().hex}", "ownerId": owner_id, **data, "createdAt": ts, "updatedAt": ts}
+        try:
+            with connect_db() as conn:
+                conn.execute(_INSERT, _values(item))
+        except sqlite3.IntegrityError as exc:
+            _write_error(exc)
         return item
 
     def replace(self, apt_id: str, data: dict) -> dict:
-        old = self._items[apt_id]
-        item = {"id": apt_id, "ownerId": old["ownerId"], **data,
-                "createdAt": old["createdAt"], "updatedAt": now_iso()}
-        self._items[apt_id] = item
+        with connect_db() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            old = _item(conn.execute("SELECT * FROM apartments WHERE id = ?", (apt_id,)).fetchone())
+            if old is None:
+                raise ApiError("NOT_FOUND", f"Apartment '{apt_id}' was not found.")
+            item = {"id": apt_id, "ownerId": old["ownerId"], **data,
+                    "createdAt": old["createdAt"], "updatedAt": now_iso()}
+            try:
+                conn.execute(f"UPDATE apartments SET {', '.join(c + ' = ?' for c in COLUMNS.values())} WHERE id = ?",
+                             (*_values(item), apt_id))
+            except sqlite3.IntegrityError as exc:
+                _write_error(exc)
         return item
 
     def delete(self, apt_id: str) -> None:
-        del self._items[apt_id]
+        with connect_db() as conn:
+            if conn.execute("DELETE FROM apartments WHERE id = ?", (apt_id,)).rowcount == 0:
+                raise ApiError("NOT_FOUND", f"Apartment '{apt_id}' was not found.")
 
 
 def public_view(item: dict) -> dict:

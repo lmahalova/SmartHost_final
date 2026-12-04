@@ -8,6 +8,17 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL CHECK (role IN ('host', 'user', 'admin'))
 );
 
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_metadata (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS apartments (
     id TEXT PRIMARY KEY NOT NULL,
     owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -69,6 +80,10 @@ CREATE TABLE IF NOT EXISTS price_estimates (
     CHECK (lower_bound <= estimated_price AND estimated_price <= upper_bound)
 );
 
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_apartments_owner_title
+ON apartments(owner_id, title COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_apartments_owner ON apartments(owner_id);
 CREATE INDEX IF NOT EXISTS idx_apartments_city ON apartments(city);
 CREATE INDEX IF NOT EXISTS idx_market_location_type ON market_listings(city, room_type, property_type);

@@ -1,12 +1,22 @@
 import pytest
-from app.database import initialize_database, connect_db
+from app.database import initialize_database, connect_db, initialize_application
+
+
+@pytest.fixture(autouse=True)
+def isolated_db(tmp_path, monkeypatch):
+    monkeypatch.setenv('SMARTHOST_DB_PATH', str(tmp_path / 'app.db'))
+
+
+@pytest.fixture
+def demo_db():
+    initialize_application()
 
 
 @pytest.fixture
 def market_db(tmp_path, monkeypatch):
     path = tmp_path / 'market.db'
     monkeypatch.setenv('SMARTHOST_DB_PATH', str(path))
-    initialize_database(path)
+    initialize_application()
     with connect_db(path) as conn:
         for i in range(1, 7):
             conn.execute('''INSERT INTO market_listings

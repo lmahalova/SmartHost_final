@@ -20,7 +20,7 @@ def add_user(conn):
 def test_schema_and_indexes(db):
     with connect_db(db) as conn:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert tables == {"users", "apartments", "market_listings", "price_estimates"}
+        assert tables == {"users", "apartments", "market_listings", "price_estimates", "sessions", "app_metadata"}
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert any(r[1] == "idx_market_location_type" for r in conn.execute("PRAGMA index_list(market_listings)"))

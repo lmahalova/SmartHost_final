@@ -72,7 +72,7 @@ def render_greeting() -> str:
     <h2>Available endpoints</h2>
     <ul class="endpoints">{endpoints}</ul>
   </section>
-  <footer>Mock data lives in memory and resets when the server restarts. Interactive docs: <code>/docs</code></footer>
+  <footer>User accounts and apartments are stored in SQLite. Historical market data is imported separately. Interactive docs: <code>/docs</code></footer>
 </div>
 </body>
 </html>"""

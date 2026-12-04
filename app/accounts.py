@@ -1,7 +1,6 @@
 """User accounts: registration, password login and session tokens.
 
-Accounts and sessions live in memory (like the apartments) and reset when the
-server restarts; they move to PostgreSQL together with the rest of the data.
+Accounts and hashed session tokens are persisted in SQLite.
 
 Roles
 -----
@@ -16,9 +15,13 @@ import hashlib
 import hmac
 import re
 import secrets
+import sqlite3
+import time
+from uuid import uuid4
 from typing import Optional
 
 from .errors import ApiError
+from .database import connect_db
 
 SELF_REGISTER_ROLES = ("host", "user")
 PBKDF2_ITERATIONS = 120_000
@@ -54,7 +57,7 @@ _DEMO = [
     ("admin", "Administrator", "admin@smarthost.test", "admin"),
     ("guest-1", "Demo Guest", "guest@smarthost.test", "user"),
 ]
-_DEMO_HASH = hash_password(DEMO_PASSWORD)  # computed once, reused on every reset
+_DEMO_HASH = hash_password(DEMO_PASSWORD)  # computed once, used for initial demo seeding
 
 
 def public_account(account: dict) -> dict:
@@ -62,44 +65,62 @@ def public_account(account: dict) -> dict:
     return {k: account[k] for k in ("id", "name", "email", "role")}
 
 
+SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
+
+
+def _account(row):
+    if row is None:
+        return None
+    result = dict(row)
+    result["passwordHash"] = result.pop("password_hash")
+    return result
+
+
+def seed_demo_accounts(conn):
+    conn.executemany("INSERT OR IGNORE INTO users (id, name, email, role, password_hash) VALUES (?, ?, ?, ?, ?)",
+                     [(id_, name, email, role, _DEMO_HASH) for id_, name, email, role in _DEMO])
+
+
 class AccountStore:
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self._by_id = {}
-        self._sessions = {}  # token -> account id
-        self._next_number = 1001
-        for id_, name, email, role in _DEMO:
-            self._by_id[id_] = {"id": id_, "name": name, "email": email, "role": role,
-                                "passwordHash": _DEMO_HASH}
-
     def get(self, account_id: str) -> Optional[dict]:
-        return self._by_id.get(account_id)
+        with connect_db() as conn:
+            return _account(conn.execute("SELECT * FROM users WHERE id = ?", (account_id,)).fetchone())
 
     def find_by_email(self, email: str) -> Optional[dict]:
-        email = email.strip().lower()
-        return next((a for a in self._by_id.values() if a["email"] == email), None)
+        with connect_db() as conn:
+            return _account(conn.execute("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)).fetchone())
 
     def create(self, name: str, email: str, password: str, role: str) -> dict:
-        account_id = f"usr_{self._next_number}"
-        self._next_number += 1
-        account = {"id": account_id, "name": name, "email": email.lower(), "role": role,
-                   "passwordHash": hash_password(password)}
-        self._by_id[account_id] = account
+        account = {"id": f"usr_{uuid4().hex}", "name": name, "email": email.strip().lower(),
+                   "role": role, "passwordHash": hash_password(password)}
+        try:
+            with connect_db() as conn:
+                conn.execute("INSERT INTO users (id, name, email, role, password_hash) VALUES (?, ?, ?, ?, ?)",
+                             tuple(account[k] for k in ("id", "name", "email", "role", "passwordHash")))
+        except sqlite3.IntegrityError as exc:
+            if self.find_by_email(email):
+                raise ApiError("CONFLICT", "An account with this email already exists.") from exc
+            raise
         return account
 
     def open_session(self, account_id: str) -> str:
         token = secrets.token_urlsafe(32)
-        self._sessions[token] = account_id
+        now = int(time.time())
+        with connect_db() as conn:
+            conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+            conn.execute("INSERT INTO sessions VALUES (?, ?, ?)",
+                         (hashlib.sha256(token.encode()).hexdigest(), account_id, now + SESSION_TTL_SECONDS))
         return token
 
     def account_for_token(self, token: str) -> Optional[dict]:
-        account_id = self._sessions.get(token)
-        return self._by_id.get(account_id) if account_id else None
+        with connect_db() as conn:
+            return _account(conn.execute("""SELECT users.* FROM users JOIN sessions ON users.id = sessions.user_id
+                WHERE token_hash = ? AND expires_at > ?""",
+                (hashlib.sha256(token.encode()).hexdigest(), int(time.time()))).fetchone())
 
     def close_session(self, token: str) -> None:
-        self._sessions.pop(token, None)
+        with connect_db() as conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hashlib.sha256(token.encode()).hexdigest(),))
 
 
 accounts = AccountStore()

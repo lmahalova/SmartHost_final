@@ -16,11 +16,10 @@ BASE = {"city": "London", "propertyType": "Entire rental unit", "roomType": "Ent
 
 @pytest.fixture(autouse=True)
 def fresh_store(market_db):
-    store.reset()
-    for apt in store.all():
-        apt["city"] = "London"
+    from app.database import connect_db
+    with connect_db() as conn:
+        conn.execute("UPDATE apartments SET city = 'London'")
     yield
-    store.reset()
 
 
 def estimate(body, headers=A):
