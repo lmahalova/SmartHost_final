@@ -23,7 +23,7 @@ def test_amenity_normalization():
     assert to_dataset_row({'hostIsSuperhost': None})['host_is_superhost'] is None
 
 
-def test_extended_features_do_not_break_estimator():
+def test_extended_features_do_not_break_estimator(market_db):
     body = {'city': 'London', 'propertyType': 'Lighthouse', 'roomType': 'Entire home/apt',
             'accommodates': 16, 'bedrooms': 50, 'beds': 121, 'bathrooms': 50,
             'amenities': ['Hot water', 'Dishwasher'], 'hostIsSuperhost': None}

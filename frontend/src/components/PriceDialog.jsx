@@ -47,7 +47,7 @@ export default function PriceDialog({ token, apartment, onClose }) {
             </div>
             <div>
               <span>Estimated fair price</span>
-              <strong>{result ? formatPrice(result.estimatedPrice) : "…"}</strong>
+              <strong>{result ? `${Math.round(result.estimatedPrice).toLocaleString("en-US")} units` : "…"}</strong>
             </div>
           </div>
 

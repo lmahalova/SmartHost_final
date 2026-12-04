@@ -1,4 +1,3 @@
-import { formatPrice } from "../api.js";
 import { capitalize } from "./fields.jsx";
 
 const STATUS_TEXT = {
@@ -7,7 +6,7 @@ const STATUS_TEXT = {
   overpriced: { label: "Overpriced", text: "Your current price is above the fair range — guests may choose other places." },
 };
 
-function RangeBar({ range, estimate, current }) {
+function RangeBar({ range, estimate, current, formatPrice }) {
   const values = [range.min, range.max, estimate, current].filter((v) => v != null);
   const lo = Math.min(...values) * 0.85;
   const hi = Math.max(...values) * 1.15;
@@ -33,6 +32,9 @@ function RangeBar({ range, estimate, current }) {
 }
 
 export default function EstimateResult({ result, baseline, loading, onApply, applying }) {
+  const formatPrice = (value) => value == null ? "—" : result.currency === "UNVERIFIED"
+    ? Math.round(value).toLocaleString("en-US") + " units"
+    : new Intl.NumberFormat("en-US", { style: "currency", currency: result.currency, maximumFractionDigits: 0 }).format(value);
   const maxImpact = Math.max(...result.factors.map((f) => Math.abs(f.impact)), 1);
   const delta = baseline != null ? result.estimatedPrice - baseline : 0;
   const status = result.priceStatus && STATUS_TEXT[result.priceStatus];
@@ -58,9 +60,9 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
         </div>
       </div>
 
-      <RangeBar range={result.priceRange} estimate={result.estimatedPrice} current={result.currentPrice} />
+      <RangeBar range={result.priceRange} estimate={result.estimatedPrice} current={result.currency === "UNVERIFIED" ? null : result.currentPrice} formatPrice={formatPrice} />
       {status && <p className="status-text">{status.text}</p>}
-      {onApply && result.currentPrice !== result.estimatedPrice && (
+      {!loading && result.currency !== "UNVERIFIED" && onApply && result.currentPrice !== result.estimatedPrice && (
         <button className="btn primary small" onClick={onApply} disabled={applying}>
           {applying ? "Saving…" : `Use ${formatPrice(result.estimatedPrice)} as my price`}
         </button>
@@ -86,14 +88,15 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
       </div>
 
       <div className="panel">
-        <h3>Similar listings</h3>
+        <h3>Similar historical listings</h3>
+        <p className="muted">Kaggle snapshot, not live offers. Currency is unverified.</p>
         <ul className="comparables">
           {result.comparables.map((c) => (
             <li key={c.id}>
               <div>
                 <strong>{c.title}</strong>
                 <p className="muted">
-                  {c.propertyType} · {c.accommodates} guests · {c.bedrooms} bd · {c.beds} beds · {c.bathrooms} ba
+                  {c.city} · {c.propertyType} · {c.accommodates} guests · {c.bedrooms} bd · {c.beds} beds · {c.bathrooms} ba
                   {c.reviewScoresRating != null && ` · ★ ${c.reviewScoresRating.toFixed(2)}`}
                 </p>
               </div>

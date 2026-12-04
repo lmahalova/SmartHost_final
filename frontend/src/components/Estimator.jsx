@@ -5,7 +5,7 @@ import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment,
 import { Field } from "./fields.jsx";
 
 const DEFAULTS = {
-  ...FEATURE_DEFAULTS, city: "Baku", amenities: ["Wifi", "Kitchen"], nightlyPrice: "",
+  ...FEATURE_DEFAULTS, city: "London", amenities: ["Wifi", "Kitchen"], nightlyPrice: "",
 };
 
 const fromApartment = (apt) => ({
@@ -47,6 +47,7 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
     if (Object.keys(clientErrors).length) {
       requestId.current++; // ignore any request still in flight
       setLoading(false);
+      setResult(null);
       setError({ message: "Complete the highlighted fields to update the estimate.", fields: clientErrors });
       return;
     }
@@ -63,6 +64,7 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
         setError(null);
       } catch (err) {
         if (id !== requestId.current) return;
+        setResult(null);
         setError({ message: err.message, fields: err instanceof ApiError ? err.fieldErrors() : {} });
       } finally {
         if (id === requestId.current) setLoading(false);
@@ -114,7 +116,7 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
         <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate>
           <FeatureFields idPrefix="e" values={features} onChange={change} errors={fieldErr} options={options} />
           <Field label="Your current price (optional)" htmlFor="e-price" error={fieldErr.nightlyPrice}
-            hint="We will tell you whether it is fair.">
+            hint="USD comparison is unavailable until the dataset currency is verified.">
             <div className="input-prefix">
               <span>$</span>
               <input id="e-price" type="number" min="1" max="10000" value={features.nightlyPrice}
