@@ -69,7 +69,7 @@ Error:
 | `NOT_FOUND` | 404 | Unknown id, apartment owned by someone else (hosts), or unknown route |
 | `METHOD_NOT_ALLOWED` | 405 | e.g. `PATCH /apartments/{id}`, `DELETE /apartments` (response has `Allow` header) |
 | `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive); registering an email that already has an account |
-| `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only) |
+| `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only). The response has an `X-Request-ID` header; the same ID appears in the developers' Telegram alert (README, section 15) |
 
 **Order of checks:** 401 → 404 (id/ownership) → 400 (body) → 409.
 

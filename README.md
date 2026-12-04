@@ -27,6 +27,8 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 - In-memory storage with six predefined apartments.
 - Responsive HTML greeting page containing project information, contributors, API endpoints, and status.
 - Interactive API documentation through FastAPI Swagger UI.
+- Telegram error alerts: every unexpected server error (500) sends a short message to the developers' Telegram chat
+  (off unless configured; see section 15).
 - Listing features aligned with the Kaggle
   [Airbnb Rental Price Prediction](https://www.kaggle.com/competitions/rental-price-predict/data) dataset
   (`property_type`, `room_type`, `accommodates`, `bedrooms`, `beds`, `bathrooms`, `amenities`,
@@ -42,6 +44,7 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 - **HTML/CSS** — Greeting page.
 - **Git and GitHub** — Version control and team collaboration.
 - **Postman** — Manual API testing.
+- **Telegram Bot API** — Error alerts for developers (called with Python's standard library, no extra package).
 
 ## 4. Project Structure
 
@@ -50,6 +53,7 @@ SmartHost_final/
 ├── app/
 │   ├── __init__.py
 │   ├── accounts.py        # registration, login, password hashing, sessions
+│   ├── alerts.py          # Telegram alerts for unexpected server errors
 │   ├── auth.py
 │   ├── config.py
 │   ├── dataset_schema.py  # listing features = Kaggle dataset columns
@@ -73,6 +77,8 @@ SmartHost_final/
 │   ├── package.json
 │   └── vite.config.js
 ├── tests/
+│   ├── conftest.py        # switches Telegram alerts off for every test
+│   ├── test_alerts.py
 │   ├── test_apartments.py
 │   ├── test_auth.py
 │   └── test_estimates.py
@@ -80,6 +86,7 @@ SmartHost_final/
 │   ├── API.md
 ├── postman/
 │   └── SmartHost.postman_collection.json
+├── .env.example           # Telegram alert settings
 ├── .gitignore
 ├── CONTRIBUTORS.md
 ├── README.md
@@ -371,7 +378,7 @@ A Postman collection is provided in `postman/SmartHost.postman_collection.json`.
 |---|---|
 | Leyla Mahalova | Project setup, mock apartment storage, CRUD business logic, and API integration |
 | Gunel Zeynalzada | Mock authentication and input validation |
-| Isgandar Jafarli | Standardized responses, error handling, greeting page, and documentation |
+| Isgandar Jafarli | Standardized responses, error handling, greeting page, documentation, and Telegram error alerts |
 
 For student IDs and additional contribution information, see [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
@@ -405,8 +412,64 @@ This is an educational prototype developed for Assignment 2.
   against `airbnb_train.csv` once it is downloaded, and the dataset's cities should be compared with the cities
   SmartHost users enter.
 - The plain-language explanation is generated from a template. The LLM-based AI explanation is planned for future development.
+- Telegram alerts cover errors the backend can catch. Errors inside the React frontend, and the whole server being
+  down (a crashed server cannot send its own alert), are not reported yet.
 
 ## 14. Demonstration
 
 The project demonstration video will show the greeting page, successful CRUD operations, authentication and authorization failures, and input validation errors.
 
+## 15. Telegram Error Alerts
+
+When the backend hits an unexpected error (HTTP `500`), it sends a short message to the developers' Telegram chat, so a
+problem on the website is noticed without anyone watching the server log. The code is in `app/alerts.py`; it is called
+from the `500` handler in `app/main.py`.
+
+Example message:
+
+```text
+🚨 SmartHost: server error (production)
+GET /api/v1/apartments → 500
+RuntimeError: database is locked
+at app/main.py:149 in list_apartments
+Request ID: 900fac60de7b
+Time: 2026-12-04 17:48:19 UTC
+```
+
+The response the client receives is unchanged (the generic `INTERNAL_ERROR` envelope), plus an `X-Request-ID` header with
+the same ID, so a user's bug report can be matched to the alert.
+
+- **What is sent:** the HTTP method, the route template (`/api/v1/apartments/{apt_id}`, not the real ID), the error type,
+  the error message (cut to 300 characters), the file and line in `app/`, the request ID and the time.
+- **What is never sent:** request bodies, query strings, headers (so no tokens or passwords) and account data.
+- **No flooding:** the same error (same type, endpoint and code line) is reported at most once every 10 minutes
+  (`ALERT_COOLDOWN_SECONDS`). The next alert for it says how many times it happened in between.
+- **Never breaks the website:** the message is sent after the response has gone out. If Telegram is slow or
+  unreachable, the failure is only logged, and the bot token is never written to the log.
+
+### Setup
+
+1. In Telegram, open **BotFather**, send `/newbot` and follow the steps. Copy the bot token it gives you.
+2. Open a chat with your new bot and press **Start** (or add the bot to the team's group and send `/start@YourBotName`).
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy `chat.id` from the result (group IDs
+   start with `-`).
+4. Set the variables (see `.env.example`) in the terminal that runs the server:
+
+   ```bash
+   export TELEGRAM_BOT_TOKEN="123456:ABC..."
+   export TELEGRAM_CHAT_ID="-1001234567890"
+   export SMARTHOST_ENV="local"     # shown in the message title
+   ```
+
+   On Windows PowerShell: `$env:TELEGRAM_BOT_TOKEN="123456:ABC..."`, and the same for the others.
+5. Check the setup: `python -m app.alerts --test` sends a test message.
+
+Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, alerts are off. The tests never send messages
+(`tests/conftest.py` switches alerts off for every test). Never commit the token: `.env` is in `.gitignore`.
+
+### Tests
+
+`tests/test_alerts.py` has 15 tests with a fake Telegram: one alert per server error with the right content; no IDs,
+tokens or query strings in the message; no alerts for `4xx` errors; the `500` response unchanged, with `X-Request-ID`;
+a Telegram failure never breaks the API; repeats are suppressed and counted; a failed send is retried next time; message
+limits; and the `--test` command.
