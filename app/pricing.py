@@ -23,7 +23,7 @@ computation, not the API.
 import math
 from typing import Optional
 
-from .dataset_schema import AMENITIES, PROPERTY_TYPES, ROOM_TYPES, to_dataset_row
+from .dataset_schema import AMENITIES, CITIES, PROPERTY_TYPES, PROPERTY_TYPES_BY_ROOM, ROOM_TYPES, to_dataset_row
 from .errors import ApiError
 from .market_data import MARKET_LISTINGS
 from .validation import FEATURE_FIELDS, validate_features, validate_nightly_price
@@ -121,7 +121,7 @@ def _feature_values(f: dict) -> list:
     parts = [
         ("city", f"Location ({city or f['city']})", CITY_BASE[city] if city else UNKNOWN_CITY_BASE),
         ("roomType", f"Room type ({f['roomType']})", ROOM_TYPE_ADJUSTMENT[f["roomType"]]),
-        ("propertyType", f"Property type ({f['propertyType']})", PROPERTY_TYPE_ADJUSTMENT[f["propertyType"]]),
+        ("propertyType", f"Property type ({f['propertyType']})", PROPERTY_TYPE_ADJUSTMENT.get(f["propertyType"], 0.0)),
     ]
     if f["bedrooms"]:
         parts.append(("bedrooms", _plural(f["bedrooms"], "bedroom"), PER_BEDROOM * f["bedrooms"]))
@@ -135,7 +135,7 @@ def _feature_values(f: dict) -> list:
     if extra_beds > 0:
         parts.append(("beds", _plural(f["beds"], "bed"), PER_EXTRA_BED * extra_beds))
     for a in f.get("amenities", []):
-        parts.append((f"amenity:{a}", a, AMENITY_PREMIUM[a]))
+        parts.append((f"amenity:{a}", a, AMENITY_PREMIUM.get(a, 0.0)))
     if f.get("hostIsSuperhost"):
         parts.append(("hostIsSuperhost", "Superhost", SUPERHOST_PREMIUM))
     rating = f.get("reviewScoresRating")
@@ -204,7 +204,7 @@ def estimate(features: dict) -> dict:
     owned = set(features.get("amenities", []))
     suggestions = sorted(
         ({"amenity": a, "label": a, "estimatedIncrease": _money(AMENITY_PREMIUM[a] * multiplier)}
-         for a in AMENITIES if a not in owned),
+         for a in AMENITIES if a not in owned and a in AMENITY_PREMIUM),
         key=lambda s: (-s["estimatedIncrease"], s["amenity"]))[:3]
 
     city_known = _canonical_city(features["city"]) is not None
@@ -273,6 +273,8 @@ def form_options() -> dict:
         "roomTypes": list(ROOM_TYPES),
         "amenities": [{"value": a, "label": a} for a in AMENITIES],
         "seasons": list(SEASONS),
-        "cities": sorted(CITY_BASE),
+        "cities": sorted(set(CITIES) | set(CITY_BASE)),
+        "datasetCities": list(CITIES),
+        "propertyTypesByRoom": PROPERTY_TYPES_BY_ROOM,
         "currency": CURRENCY,
     }

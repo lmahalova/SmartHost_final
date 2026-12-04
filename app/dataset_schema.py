@@ -16,31 +16,51 @@ This module is the single place that defines them:
 Columns that a host cannot know for a new listing (host_id, availability_*,
 estimated_revenue_l365d, review dates, ...) are intentionally not collected.
 
-NOTE: the value lists below are the standard Inside Airbnb values. When
-airbnb_train.csv is available, check them against the real data (for example
-`df["property_type"].value_counts()`) and extend them if needed.
+The category catalogue is generated from the actual training CSV.
 """
+import json
+from pathlib import Path
 
-# room_type: the four values used by Airbnb / Inside Airbnb.
+_CATALOGUE = json.loads(Path(__file__).with_name("dataset_categories.json").read_text(encoding="utf-8"))
+CITIES = tuple(_CATALOGUE["cities"])
 ROOM_TYPES = ("Entire home/apt", "Private room", "Shared room", "Hotel room")
+PROPERTY_TYPES = tuple(_CATALOGUE["propertyTypes"])
+PROPERTY_TYPES_BY_ROOM = _CATALOGUE["propertyTypesByRoom"]
 
-# property_type: the most common values in Inside Airbnb data.
-PROPERTY_TYPES = (
-    "Entire rental unit", "Entire home", "Entire condo", "Entire serviced apartment",
-    "Entire loft", "Entire townhouse", "Entire guest suite", "Entire guesthouse",
-    "Entire villa", "Entire cottage",
-    "Private room in rental unit", "Private room in home", "Private room in condo",
-    "Private room in bed and breakfast",
-    "Shared room in rental unit", "Shared room in hostel",
-    "Room in hotel", "Room in boutique hotel", "Room in aparthotel",
-)
-
-# amenities: strings exactly as they appear in the dataset's `amenities` list.
+# Stable application categories, including existing API values for compatibility.
 AMENITIES = (
     "Wifi", "Kitchen", "Air conditioning", "Heating", "Washer", "Dryer", "TV",
     "Free parking on premises", "Pool", "Hot tub", "Elevator", "Gym",
     "Dedicated workspace", "Self check-in", "Patio or balcony", "Waterfront",
+    "Hot water", "Dishwasher", "Microwave", "Refrigerator", "Pets allowed",
 )
+
+# Explicit aliases, not substring matching (e.g. Pool view is not a pool).
+AMENITY_ALIASES = {
+    "private pool": "Pool", "shared pool": "Pool",
+    "private hot tub": "Hot tub", "shared hot tub": "Hot tub",
+    "central heating": "Heating",
+    "wi-fi": "Wifi",
+}
+_CANONICAL_AMENITIES = {value.casefold(): value for value in AMENITIES}
+
+
+def normalize_amenities(value):
+    """Convert raw CSV JSON or API lists into supported amenity categories."""
+    if isinstance(value, str):
+        value = json.loads(value)
+    if value is None:
+        return []
+    if not isinstance(value, list) or any(not isinstance(a, str) for a in value):
+        raise ValueError("Amenities must be a list of strings")
+    normalized = set()
+    for item in value:
+        key = item.strip().casefold()
+        canonical = AMENITY_ALIASES.get(key, _CANONICAL_AMENITIES.get(key))
+        if canonical is not None:
+            normalized.add(canonical)
+    return [a for a in AMENITIES if a in normalized]
+
 
 # API field -> dataset column. Only these features are sent to the model.
 FEATURE_COLUMNS = {
@@ -76,8 +96,8 @@ def to_dataset_row(features: dict) -> dict:
     for field, column in FEATURE_COLUMNS.items():
         value = features.get(field, FEATURE_DEFAULTS.get(field))
         if field == "amenities":
-            value = list(value or [])
+            value = normalize_amenities(value)
         elif field == "hostIsSuperhost":
-            value = "t" if value else "f"  # the dataset stores booleans as "t"/"f"
+            value = None if value is None else ("t" if value else "f")
         row[column] = value
     return row

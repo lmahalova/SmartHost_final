@@ -23,18 +23,9 @@ export const FEATURE_DEFAULTS = {
   longitude: "",
 };
 
-const ROOM_PREFIX = {
-  "Entire home/apt": "Entire ",
-  "Private room": "Private room",
-  "Shared room": "Shared room",
-  "Hotel room": "Room in ",
-};
-
-/** Property types that make sense for a room type (e.g. "Private room in home" for "Private room"). */
-export function propertyTypesFor(roomType, all) {
-  const prefix = ROOM_PREFIX[roomType];
-  const matching = prefix ? all.filter((t) => t.startsWith(prefix)) : all;
-  return matching.length ? matching : all;
+/** Use observed dataset combinations rather than guessing from name prefixes. */
+export function propertyTypesFor(roomType, all, byRoom = {}) {
+  return byRoom[roomType]?.length ? byRoom[roomType] : all;
 }
 
 /** Form state -> API fields (empty optional inputs become null). */
@@ -90,11 +81,13 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
   const set = (key) => (value) => onChange(key, value);
   const allTypes = options?.propertyTypes || [FEATURE_DEFAULTS.propertyType];
   const roomTypes = options?.roomTypes || [FEATURE_DEFAULTS.roomType];
-  const types = propertyTypesFor(values.roomType, allTypes);
+  const matchingTypes = propertyTypesFor(values.roomType, allTypes, options?.propertyTypesByRoom);
+
+  const types = matchingTypes.includes(values.propertyType) ? matchingTypes : [values.propertyType, ...matchingTypes];
 
   function changeRoomType(roomType) {
     onChange("roomType", roomType);
-    const allowed = propertyTypesFor(roomType, allTypes);
+    const allowed = propertyTypesFor(roomType, allTypes, options?.propertyTypesByRoom);
     if (!allowed.includes(values.propertyType)) onChange("propertyType", allowed[0]);
   }
 
@@ -103,7 +96,7 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
   return (
     <>
       <Field label="City" htmlFor={id("city")} error={errors.city}>
-        <input id={id("city")} list={id("city-list")} value={values.city} placeholder="Baku"
+        <input id={id("city")} list={id("city-list")} value={values.city} placeholder="London"
           onChange={(e) => set("city")(e.target.value)} />
         <datalist id={id("city-list")}>
           {(options?.cities || []).map((c) => <option key={c} value={c} />)}
@@ -128,13 +121,13 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
           <Stepper label="guests" value={values.accommodates} min={1} max={16} onChange={set("accommodates")} />
         </Field>
         <Field label="Bedrooms" error={errors.bedrooms}>
-          <Stepper label="bedrooms" value={values.bedrooms} min={0} max={10} onChange={set("bedrooms")} />
+          <Stepper label="bedrooms" value={values.bedrooms} min={0} max={50} onChange={set("bedrooms")} />
         </Field>
         <Field label="Beds" error={errors.beds}>
-          <Stepper label="beds" value={values.beds} min={0} max={20} onChange={set("beds")} />
+          <Stepper label="beds" value={values.beds} min={0} max={121} onChange={set("beds")} />
         </Field>
         <Field label="Bathrooms" error={errors.bathrooms}>
-          <Stepper label="bathrooms" value={values.bathrooms} min={0} max={10} step={0.5} onChange={set("bathrooms")} />
+          <Stepper label="bathrooms" value={values.bathrooms} min={0} max={50} step={0.5} onChange={set("bathrooms")} />
         </Field>
       </div>
 

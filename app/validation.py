@@ -26,7 +26,7 @@ MAX_PER_PAGE = 50
 
 # Used for the Swagger UI (/docs) request body documentation.
 FEATURE_PROPERTIES = {
-    "city": {"type": "string", "minLength": 2, "maxLength": 60, "example": "Baku",
+    "city": {"type": "string", "minLength": 2, "maxLength": 60, "example": "London",
              "description": "Dataset column: city"},
     "propertyType": {"type": "string", "enum": list(PROPERTY_TYPES), "example": "Entire rental unit",
                      "description": "Dataset column: property_type"},
@@ -34,15 +34,15 @@ FEATURE_PROPERTIES = {
                  "description": "Dataset column: room_type"},
     "accommodates": {"type": "integer", "minimum": 1, "maximum": 16, "example": 4,
                      "description": "Dataset column: accommodates (number of guests)"},
-    "bedrooms": {"type": "integer", "minimum": 0, "maximum": 10, "example": 2,
+    "bedrooms": {"type": "integer", "minimum": 0, "maximum": 50, "example": 2,
                  "description": "Dataset column: bedrooms"},
-    "beds": {"type": "integer", "minimum": 0, "maximum": 20, "example": 2,
+    "beds": {"type": "integer", "minimum": 0, "maximum": 121, "example": 2,
              "description": "Dataset column: beds"},
-    "bathrooms": {"type": "number", "minimum": 0, "maximum": 10, "multipleOf": 0.5, "example": 1.5,
+    "bathrooms": {"type": "number", "minimum": 0, "maximum": 50, "multipleOf": 0.5, "example": 1.5,
                   "description": "Dataset column: bathrooms (half baths allowed)"},
     "amenities": {"type": "array", "items": {"type": "string", "enum": list(AMENITIES)},
                   "description": "Dataset column: amenities"},
-    "hostIsSuperhost": {"type": "boolean", "default": False, "description": "Dataset column: host_is_superhost"},
+    "hostIsSuperhost": {"type": "boolean", "nullable": True, "default": False, "description": "Dataset column: host_is_superhost"},
     "numberOfReviews": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0,
                         "description": "Dataset column: number_of_reviews"},
     "reviewScoresRating": {"type": "number", "minimum": 0, "maximum": 5, "nullable": True,
@@ -119,8 +119,8 @@ def validate_features(body: dict, err, clean: dict) -> None:
             clean[name] = v
 
     # integer columns
-    for name, label, lo, hi in (("accommodates", "Accommodates", 1, 16), ("bedrooms", "Bedrooms", 0, 10),
-                                ("beds", "Beds", 0, 20)):
+    for name, label, lo, hi in (("accommodates", "Accommodates", 1, 16), ("bedrooms", "Bedrooms", 0, 50),
+                                ("beds", "Beds", 0, 121)):
         v = body.get(name)
         if v is None:
             err(name, f"{label} is required and must be an integer between {lo} and {hi}.")
@@ -134,11 +134,11 @@ def validate_features(body: dict, err, clean: dict) -> None:
     # bathrooms: the dataset has half bathrooms (e.g. 1.5)
     v = body.get("bathrooms")
     if v is None:
-        err("bathrooms", "Bathrooms is required and must be a number between 0 and 10.")
+        err("bathrooms", "Bathrooms is required and must be a number between 0 and 50.")
     elif not _is_number(v):
         err("bathrooms", "Bathrooms must be a number.")
-    elif not 0 <= v <= 10:
-        err("bathrooms", "Bathrooms must be between 0 and 10.")
+    elif not 0 <= v <= 50:
+        err("bathrooms", "Bathrooms must be between 0 and 50.")
     elif (v * 2) != int(v * 2):
         err("bathrooms", "Bathrooms must be a whole or half number (e.g. 1 or 1.5).")
     else:
@@ -161,7 +161,7 @@ def validate_features(body: dict, err, clean: dict) -> None:
     # host_is_superhost (optional)
     v = body.get("hostIsSuperhost")
     if v is None:
-        clean["hostIsSuperhost"] = FEATURE_DEFAULTS["hostIsSuperhost"]
+        clean["hostIsSuperhost"] = body.get("hostIsSuperhost", FEATURE_DEFAULTS["hostIsSuperhost"])
     elif not isinstance(v, bool):
         err("hostIsSuperhost", "hostIsSuperhost must be true or false.")
     else:
