@@ -1511,6 +1511,29 @@
           }
         }
       ]
+    },
+    {
+      "name": "9 Monitoring",
+      "item": [
+        {
+          "name": "Health check (200, or 503 if the database is down)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }
