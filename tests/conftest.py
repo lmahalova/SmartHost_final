@@ -1,9 +1,9 @@
 
-"""Shared test setup for SQLite and Telegram alerts."""
+"""Shared test setup for SQLite, Telegram alerts and monitoring."""
 
 import pytest
 
-from app import alerts
+from app import alerts, monitoring
 from app.database import initialize_database, connect_db, initialize_application
 
 
@@ -14,6 +14,20 @@ def no_real_telegram(monkeypatch):
         "alerter",
         alerts.Alerter(
             alerts.AlertSettings(bot_token=None, chat_id=None)
+        )
+    )
+
+
+@pytest.fixture(autouse=True)
+def fresh_monitoring(monkeypatch):
+    """Empty monitoring counters for every test, with the proposal's default thresholds.
+    Alerts are delivered at once instead of from a background thread, so tests can check them."""
+    monkeypatch.setattr(
+        monitoring,
+        "monitor",
+        monitoring.Monitor(
+            monitoring.MonitorSettings(),
+            dispatch=lambda alerter, alert: alerter.deliver(alert)
         )
     )
 
