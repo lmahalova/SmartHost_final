@@ -20,6 +20,7 @@ import time
 from uuid import uuid4
 from typing import Optional
 
+from . import monitoring
 from .errors import ApiError
 from .database import connect_db
 
@@ -202,6 +203,8 @@ def login(body: dict) -> dict:
     account = accounts.find_by_email(clean["email"])
     # Same message for "unknown email" and "wrong password" so emails cannot be probed.
     if account is None or not verify_password(clean["password"], account["passwordHash"]):
+        # Counted per account for the "possible password attack" alert (never with the email or password).
+        monitoring.record_failed_login(account["id"] if account else None, clean["email"])
         raise ApiError("UNAUTHORIZED", "Invalid email or password.")
     return {"user": public_account(account), "token": accounts.open_session(account["id"])}
 

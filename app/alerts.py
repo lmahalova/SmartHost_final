@@ -17,6 +17,9 @@ The same error (same type, endpoint and code location) is reported at most once 
 ALERT_COOLDOWN_SECONDS (600 s by default). Repeats in between are counted, and the next alert for that
 error says how many there were, so a crash loop does not flood the chat.
 
+The monitoring rules in app/monitoring.py (error rate, slow estimates, database, failed logins, ...) send
+their messages through the same alerter, with the same cool-down: see Alerter.prepare_message().
+
 Setup: README, section "Telegram Error Alerts". Check it with:  python -m app.alerts --test
 """
 import argparse
@@ -161,18 +164,43 @@ class Alerter:
             return None
         location = code_location(exc)
         key = f"{type(exc).__name__} | {method} {route} | {location}"
+        repeats = self._claim(key)
+        if repeats is None:
+            return None
+        text = format_message(environment=self.settings.environment, method=method, route=route, exc=exc,
+                              location=location, request_id=request_id,
+                              when=when or datetime.now(timezone.utc), repeats=repeats)
+        return Alert(key=key, text=text)
+
+    def prepare_message(self, key: str, text: str, when: Optional[datetime] = None) -> Optional[Alert]:
+        """An alert from a monitoring rule (app/monitoring.py): `text` is the rule's own message.
+
+        Same cool-down and repeat counting as prepare(), per `key`. None if alerts are off or this rule
+        was reported recently. A second line says where and when, like the server-error alerts.
+        """
+        if not self.enabled:
+            return None
+        repeats = self._claim(key)
+        if repeats is None:
+            return None
+        when = when or datetime.now(timezone.utc)
+        lines = [text, f"{PROJECT_NAME} ({self.settings.environment}) · "
+                       f"{when.astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC"]
+        if repeats:
+            lines.append(f"Happened {repeats} more time{'s' if repeats != 1 else ''} since the last alert.")
+        return Alert(key=key, text="\n".join(lines)[:MAX_MESSAGE_CHARS])
+
+    def _claim(self, key: str) -> Optional[int]:
+        """Mark `key` as reported now. None if it was reported within the cool-down (the repeat is counted);
+        otherwise the number of repeats since its last alert."""
         now = self._clock()
         with self._lock:
             last = self._last_sent.get(key)
             if last is not None and now - last < self.settings.cooldown_seconds:
                 self._repeats[key] = self._repeats.get(key, 0) + 1
                 return None
-            repeats = self._repeats.pop(key, 0)
             self._last_sent[key] = now
-        text = format_message(environment=self.settings.environment, method=method, route=route, exc=exc,
-                              location=location, request_id=request_id,
-                              when=when or datetime.now(timezone.utc), repeats=repeats)
-        return Alert(key=key, text=text)
+            return self._repeats.pop(key, 0)
 
     def deliver(self, alert: Alert) -> bool:
         """Send a prepared alert. Never raises. If sending fails, the error is not marked as reported,
