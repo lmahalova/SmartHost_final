@@ -8,6 +8,8 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import monitoring
+
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "smarthost.db"
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
@@ -18,17 +20,38 @@ def database_path():
 
 @contextmanager
 def connect_db(path=None):
-    """Open a connection, commit on success, roll back on error, and close."""
+    """Open a connection, commit on success, roll back on error, and close.
+
+    Any SQLite error, while connecting or in a query run inside the `with` block, is also reported to
+    monitoring (Telegram alert "Cannot connect to the database") and then raised as before.
+    """
     path = Path(path) if path is not None else database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, timeout=10)
+    try:
+        conn = sqlite3.connect(path, timeout=10)
+    except sqlite3.Error as exc:
+        monitoring.record_db_error(exc)
+        raise
     try:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         with conn:
             yield conn
+    except sqlite3.Error as exc:
+        monitoring.record_db_error(exc)
+        raise
     finally:
         conn.close()
+
+
+def ping(path=None) -> bool:
+    """True if the database answers a trivial query (used by GET /api/v1/health)."""
+    try:
+        with connect_db(path) as conn:
+            conn.execute("SELECT 1").fetchone()
+        return True
+    except Exception:
+        return False
 
 
 def initialize_database(path=None):
