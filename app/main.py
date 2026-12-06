@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import accounts, alerts, pricing, service
+from . import accounts, alerts, monitoring, pricing, service
 from .auth import User, authenticate, bearer_token
 from .config import API_VERSION, PROJECT_NAME
 from .dataset_schema import REQUIRED_FEATURES
@@ -26,6 +26,7 @@ logger = logging.getLogger("smarthost")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    monitoring.configure_logging()
     initialize_application()
     yield
 
@@ -38,6 +39,9 @@ app = FastAPI(
                 "apartments), user (views all apartments and their estimated prices), admin. "
                 "Demo tokens: user-a-token, user-b-token (hosts), guest-token (user), admin-token.",
 )
+
+# Logs every request and feeds the monitoring rules (error rate, slow estimates); see app/monitoring.py.
+app.add_middleware(monitoring.RequestMonitor)
 
 BODY_DOC = {"requestBody": {"required": True,
                             "content": {"application/json": {"schema": APARTMENT_BODY_SCHEMA}}}}
