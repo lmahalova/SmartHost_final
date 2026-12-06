@@ -28,7 +28,7 @@ TEAM = [
     {
         "name": "Isgandar Jafarli",
         "student_id": "14955",
-        "summary": "Standardized API responses, error handling, HTML greeting page, documentation, and Telegram error alerts",
+        "summary": "Standardized API responses, error handling, HTML greeting page, documentation, Telegram error alerts, and monitoring",
     },
 ]
 

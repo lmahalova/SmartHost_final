@@ -29,6 +29,9 @@ The prototype uses in-memory data and predefined authentication tokens. It does 
 - Interactive API documentation through FastAPI Swagger UI.
 - Telegram error alerts: every unexpected server error (500) sends a short message to the developers' Telegram chat
   (off unless configured; see section 15).
+- Monitoring and alerting (FR-09): every request is logged, `GET /api/v1/health` checks the API and the database, a
+  watchdog reports when the backend is down, and alert rules watch the error rate, estimate speed, the price model,
+  the AI explanations, the database and failed logins (see section 16).
 - Listing features aligned with the Kaggle
   [Airbnb Rental Price Prediction](https://www.kaggle.com/competitions/rental-price-predict/data) dataset
   (`property_type`, `room_type`, `accommodates`, `bedrooms`, `beds`, `bathrooms`, `amenities`,
@@ -61,6 +64,7 @@ SmartHost_final/
 │   ├── greeting.py
 │   ├── main.py
 │   ├── market_data.py     # reference listings used for comparables
+│   ├── monitoring.py      # request log + Telegram alert rules (FR-09)
 │   ├── pricing.py         # baseline price estimator
 │   ├── responses.py
 │   ├── service.py
@@ -76,17 +80,22 @@ SmartHost_final/
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
+├── scripts/
+│   ├── ...                # dataset import and split scripts
+│   └── watchdog.py        # Telegram alert when the backend is down (FR-09)
 ├── tests/
-│   ├── conftest.py        # switches Telegram alerts off for every test
+│   ├── conftest.py        # switches Telegram alerts off and resets monitoring for every test
 │   ├── test_alerts.py
 │   ├── test_apartments.py
 │   ├── test_auth.py
-│   └── test_estimates.py
+│   ├── test_estimates.py
+│   ├── test_monitoring.py
+│   └── test_watchdog.py
 ├── docs/
 │   ├── API.md
 ├── postman/
 │   └── SmartHost.postman_collection.json
-├── .env.example           # Telegram alert settings
+├── .env.example           # Telegram alert and monitoring settings
 ├── .gitignore
 ├── CONTRIBUTORS.md
 ├── README.md
@@ -237,6 +246,7 @@ All apartment endpoints require bearer-token authentication.
 | GET | `/api/v1/apartments/{apt_id}/estimate` | Estimate the nightly price of a saved apartment (`?season=low\|mid\|high`) |
 | POST | `/api/v1/estimates` | Estimate a nightly price from apartment details (used for what-if analysis) |
 | GET | `/api/v1/options` | Public form options: property types, room types, amenities, seasons, cities |
+| GET | `/api/v1/health` | Public health check: API and database status (`200` or `503`), used by the watchdog |
 
 The apartment listing endpoint supports pagination and filters including `page`, `perPage`, `city`, `propertyType`, `roomType`, `minAccommodates`, and `ownerId`.
 
@@ -378,7 +388,7 @@ A Postman collection is provided in `postman/SmartHost.postman_collection.json`.
 |---|---|
 | Leyla Mahalova | Project setup, mock apartment storage, CRUD business logic, and API integration |
 | Gunel Zeynalzada | Mock authentication and input validation |
-| Isgandar Jafarli | Standardized responses, error handling, greeting page, documentation, and Telegram error alerts |
+| Isgandar Jafarli | Standardized responses, error handling, greeting page, documentation, Telegram error alerts, and monitoring (FR-09) |
 
 For student IDs and additional contribution information, see [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
@@ -412,8 +422,9 @@ This is an educational prototype developed for Assignment 2.
   against `airbnb_train.csv` once it is downloaded, and the dataset's cities should be compared with the cities
   SmartHost users enter.
 - The plain-language explanation is generated from a template. The LLM-based AI explanation is planned for future development.
-- Telegram alerts cover errors the backend can catch. Errors inside the React frontend, and the whole server being
-  down (a crashed server cannot send its own alert), are not reported yet.
+- Telegram alerts cover the backend. Errors inside the React frontend are not reported yet. The whole server being
+  down is reported by the separate watchdog (section 16), which must be kept running.
+- Monitoring counters are kept in memory: they reset when the server restarts, and each server process counts on its own.
 
 ## 14. Demonstration
 
@@ -473,3 +484,123 @@ Without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, alerts are off. The tests n
 tokens or query strings in the message; no alerts for `4xx` errors; the `500` response unchanged, with `X-Request-ID`;
 a Telegram failure never breaks the API; repeats are suppressed and counted; a failed send is retried next time; message
 limits; and the `--test` command.
+
+## 16. Monitoring and Alerts
+
+Requirement FR-09: the backend monitors itself and sends automatic alerts to the team's Telegram chat. It uses the same
+bot, chat and settings as the error alerts in section 15. The rules are in `app/monitoring.py`; the "backend is down"
+check is `scripts/watchdog.py`, a separate process, because a crashed server cannot report itself.
+
+### What is monitored
+
+| What | Alert when | Message |
+|---|---|---|
+| Backend up | 3 failed health checks in a row (the watchdog checks every minute) | `[ALERT] SmartHost backend is down since HH:MM`, then one `[RECOVERED] SmartHost backend is back up (…)` |
+| Server errors | 5 or more HTTP `5xx` responses within 1 minute | `[ALERT] API: N server errors in the last minute` |
+| Estimate speed | `POST /estimates` and `GET /apartments/{id}/estimate` average more than 4 s over 5 minutes (at least 3 requests) | `[WARNING] Price estimates are slow (avg X.X s)` |
+| Price model | more than 5% of predictions fail (out of at least 20 within 10 minutes), or the model cannot be loaded | `[ALERT] Price model is failing (N% errors)` |
+| AI explanations | more than 10% of LLM requests fail within 10 minutes (out of at least 10) | `[WARNING] AI explanation service is failing (N% errors)` |
+| Database | any SQLite query or connection error | `[ALERT] Cannot connect to the database` |
+| Failed logins | 10 failed logins for one account within 5 minutes | `[ALERT] Possible password attack on user #<account id>` |
+| Each unexpected error | every `500` (section 15) | `🚨 SmartHost: server error (…)` |
+
+Every rule message has a second line with the environment and the time, for example
+`SmartHost (production) · 2026-12-06 17:13:17 UTC`.
+
+- **Once per incident:** a rule that stays above its threshold does not send again until it has gone back below it.
+  On top of that, the same alert is sent at most once every `ALERT_COOLDOWN_SECONDS` (10 minutes); the next one says
+  how many repeats there were.
+- **Request log:** every request is logged with Python logging: method, route template, status and duration, for
+  example `INFO smarthost.requests: POST /api/v1/auth/login 401 23.0 ms`. Query strings, headers, tokens and bodies are
+  never logged. `5xx` responses are logged as warnings. Set the level with `SMARTHOST_LOG_LEVEL` (default `INFO`).
+- **Privacy:** the failed-login alert names the account by its id only, never the email or the password. Failed logins
+  for an email that has no account are counted by a hash of the email and reported as "unknown account". Constraint
+  conflicts, such as registering an email twice, are not database errors and do not alert.
+- **Never breaks the website:** alerts are sent from a background thread, and any error inside monitoring is caught
+  and logged.
+- **Thresholds:** the defaults are the proposal's. Each one can be changed with a `MONITOR_*` variable (see
+  `.env.example`).
+
+The trained ML model and the Claude API explanation are not built yet. Their hooks are ready, and the alerts fire once
+the new code uses them:
+
+```python
+from app import monitoring
+
+# Price model: service.py already wraps every pricing.estimate() call in monitoring.tracked_prediction(),
+# so a new model only has to raise an error when a prediction fails. If loading the model file fails:
+monitoring.record_model_load_failure()
+
+# AI explanation (FR-05): wrap each Claude API request.
+with monitoring.tracked_llm_call():
+    explanation = explain_price(...)       # a timeout or API error inside the block counts as a failure
+# or, if the code catches the error itself to show a fallback text:
+monitoring.record_llm_result(False)
+```
+
+### Setup
+
+1. Create the bot and set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` as in section 15, then check with
+   `python -m app.alerts --test`.
+2. Start the API as usual: `uvicorn app.main:app --reload`. The terminal now shows one log line per request.
+3. In a second terminal, with the same variables set, start the watchdog:
+
+   ```bash
+   python -m scripts.watchdog --url http://127.0.0.1:8000 --interval 60
+   ```
+
+   It prints the result of every check. `--failures 3` sets how many failed checks in a row trigger the alert, and
+   `--once` checks a single time (exit code `0` = healthy). Without the Telegram variables it only prints the messages.
+
+### How to trigger each alert locally
+
+Commands for macOS and Linux, with the server running on port 8000. Restart the server to reset the counters, and set
+`ALERT_COOLDOWN_SECONDS=0` while testing so that repeated tests are not held back by the 10-minute cool-down.
+
+- **Failed logins:** 10 wrong passwords for Host A:
+
+  ```bash
+  for i in $(seq 10); do curl -s -o /dev/null -X POST http://127.0.0.1:8000/api/v1/auth/login \
+    -H "Content-Type: application/json" -d '{"email":"host.a@smarthost.test","password":"wrong1234"}'; done
+  ```
+- **Database and server errors:** while the server runs, replace the database file with a folder, so SQLite cannot
+  open it:
+
+  ```bash
+  mv data/smarthost.db data/smarthost.db.bak && mkdir data/smarthost.db
+  curl http://127.0.0.1:8000/api/v1/health                      # 503 + "Cannot connect to the database"
+  for i in 1 2 3 4 5; do curl -s -o /dev/null -H "Authorization: Bearer user-a-token" \
+    http://127.0.0.1:8000/api/v1/apartments; done               # five 500s within a minute
+  rmdir data/smarthost.db && mv data/smarthost.db.bak data/smarthost.db    # undo
+  ```
+- **Backend down:** start the watchdog with `--interval 5` and stop the server (Ctrl+C). After 3 failed checks (about
+  15 seconds) the "down" alert arrives; start the server again for the "recovered" message.
+- **Slow estimates:** start the server with `MONITOR_SLOW_ESTIMATE_SECONDS=0` (every estimate counts as slow), then
+  make 3 estimate requests:
+
+  ```bash
+  for i in 1 2 3; do curl -s -o /dev/null -H "Authorization: Bearer user-a-token" \
+    http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate; done
+  ```
+- **Price model and AI explanations:** there is no trained model or LLM to break yet, so these two rules are tested
+  with automated tests: `python -m pytest tests/test_monitoring.py -k "model or llm"`.
+
+### Tests
+
+`tests/test_monitoring.py` (36 tests) and `tests/test_watchdog.py` (13 tests) use a fake Telegram, a fake clock and fake
+HTTP answers. For every rule: reaching the threshold sends exactly one alert, staying below it sends none, old events
+leave the time window, and the cool-down is respected. They also cover the health endpoint (`200` and `503`), the
+watchdog's "down" alert after 3 failures and its "recovered" message, the request log (no IDs, query strings or
+tokens), and that a Telegram failure or a bug in monitoring never breaks a request. Run everything with
+`python -m pytest -q`.
+
+### Left for deployment
+
+- Run the watchdog as its own always-on process, on a different machine or service than the API (for example a
+  background worker on the hosting platform), with the same Telegram variables. A watchdog on the same machine cannot
+  report that machine going down.
+- Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `SMARTHOST_ENV=production` as secret environment variables on the
+  hosting platform, never in the repository.
+- The hosting platform's own health check can use `GET /api/v1/health`.
+- The counters are per server process: with several workers, each one counts on its own. A single worker keeps the
+  thresholds exactly as in the proposal.

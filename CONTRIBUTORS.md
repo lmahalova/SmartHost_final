@@ -56,6 +56,8 @@
 - Implemented the responsive HTML greeting page.
 - Prepared API documentation and usage instructions.
 - Implemented Telegram error alerts for developers: unexpected 500 errors, request IDs, repeat suppression and tests.
+- Implemented monitoring and alerting (FR-09): request logging, the health endpoint, the backend watchdog and the
+  alert rules for server errors, slow estimates, the price model, AI explanations, the database and failed logins.
 
 **Main files:**
 - `app/errors.py`
@@ -63,7 +65,11 @@
 - `app/config.py`
 - `app/greeting.py`
 - `app/alerts.py`
+- `app/monitoring.py`
+- `scripts/watchdog.py`
 - `tests/test_alerts.py`
+- `tests/test_monitoring.py`
+- `tests/test_watchdog.py`
 - `tests/conftest.py`
 - `.env.example`
 - `README.md`
