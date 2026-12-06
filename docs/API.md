@@ -56,7 +56,7 @@ Error:
 ```json
 { "success": false, "error": { "code": "VALIDATION_ERROR", "message": "…", "details": [ { "field": "title", "message": "…" } ] } }
 ```
-`details` appears only for `VALIDATION_ERROR`. Errors never contain stack traces, paths or internal details.
+`details` appears only for `VALIDATION_ERROR` and `SERVICE_UNAVAILABLE`. Errors never contain stack traces, paths or internal details.
 
 ### Error codes
 
@@ -70,6 +70,7 @@ Error:
 | `METHOD_NOT_ALLOWED` | 405 | e.g. `PATCH /apartments/{id}`, `DELETE /apartments` (response has `Allow` header) |
 | `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive); registering an email that already has an account |
 | `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only). The response has an `X-Request-ID` header; the same ID appears in the developers' Telegram alert (README, section 15) |
+| `SERVICE_UNAVAILABLE` | 503 | `GET /health` only: the database did not answer the health check (README, section 16) |
 
 **Order of checks:** 401 → 404 (id/ownership) → 400 (body) → 409.
 
@@ -360,6 +361,27 @@ curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "
   (dataset values).
   The frontend builds its select boxes and amenity chips from this, so they always match the server's validation rules.
 
+### 4.10 `GET /api/v1/health` — health check (monitoring)
+- **Auth:** none. Used by the watchdog (`python -m scripts.watchdog`), which alerts the team on Telegram when the
+  backend is down (README, section 16). It can also be used by a hosting platform's health check.
+- Checks that the API answers and that the database answers a test query (`SELECT 1`).
+- **`200`** when both work:
+  ```json
+  { "success": true, "message": "SmartHost is healthy.", "data": { "status": "ok", "database": "ok" } }
+  ```
+- **`503 SERVICE_UNAVAILABLE`** when the database check fails; `details` names the part that failed:
+  ```json
+  { "success": false, "error": { "code": "SERVICE_UNAVAILABLE",
+    "message": "SmartHost is not healthy: the database check failed.",
+    "details": [ { "field": "database", "message": "The database did not answer a test query (SELECT 1)." } ] } }
+  ```
+  A failed database check also sends the "Cannot connect to the database" Telegram alert.
+- If the API itself is down, there is no answer at all: the watchdog counts that as a failed check too.
+
+```bash
+curl http://127.0.0.1:8000/api/v1/health
+```
+
 ---
 
 ## 5. Status-code coverage
@@ -379,6 +401,8 @@ curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "
 | 200 | `POST /estimates` with valid features; `GET /apartments/apt_101/estimate` as user A |
 | 400 | `POST /estimates` with `{"season":"winter"}`; `GET /apartments/apt_101/estimate?foo=1` |
 | 404 | user A → `GET /apartments/apt_201/estimate` |
+| 200 | `GET /health` while the API and the database work |
+| 503 | `GET /health` when the database cannot be opened |
 
 ## 6. Mock data
 
