@@ -34,6 +34,7 @@ TEAM = [
 
 ENDPOINTS = [
     ("GET", "/api/v1/greeting", "This HTML page: project info, team, endpoints and status (no token needed)."),
+    ("GET", "/api/v1/health", "Health check for monitoring: API and database status (no token needed)."),
     ("POST", "/api/v1/auth/register", "Create a host or user account; returns a bearer token (no token needed)."),
     ("POST", "/api/v1/auth/login", "Log in with email and password; returns a bearer token (no token needed)."),
     ("GET", "/api/v1/auth/me", "The logged-in account (id, name, email, role)."),

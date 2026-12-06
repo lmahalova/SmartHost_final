@@ -16,7 +16,7 @@ from . import accounts, alerts, monitoring, pricing, service
 from .auth import User, authenticate, bearer_token
 from .config import API_VERSION, PROJECT_NAME
 from .dataset_schema import REQUIRED_FEATURES
-from .database import initialize_application
+from .database import initialize_application, ping
 from .errors import ApiError
 from .greeting import render_greeting
 from .responses import error_body, success_body
@@ -155,6 +155,16 @@ def logout(authorization: Optional[str] = Header(default=None)):
 @app.get("/api/v1/greeting", response_class=HTMLResponse, tags=["greeting"])
 def greeting():
     return HTMLResponse(content=render_greeting(), media_type="text/html; charset=utf-8")
+
+
+@app.get("/api/v1/health", tags=["monitoring"])
+def health():
+    """Public: is the API up and does the database answer? Polled by scripts/watchdog.py."""
+    if ping():
+        return JSONResponse(content=success_body("SmartHost is healthy.", {"status": "ok", "database": "ok"}))
+    return JSONResponse(status_code=503, content=error_body(
+        "SERVICE_UNAVAILABLE", "SmartHost is not healthy: the database check failed.",
+        [{"field": "database", "message": "The database did not answer a test query (SELECT 1)."}]))
 
 
 @app.get("/api/v1/apartments", tags=["apartments"])
