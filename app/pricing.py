@@ -22,6 +22,7 @@ from typing import Optional
 
 from .dataset_schema import AMENITIES, CITIES, PROPERTY_TYPES, PROPERTY_TYPES_BY_ROOM, ROOM_TYPES, to_dataset_row
 from .errors import ApiError
+from .currency import inferred_currency
 from .market_data import market_candidates
 from .validation import FEATURE_FIELDS, validate_features, validate_nightly_price
 
@@ -225,6 +226,8 @@ def estimate(features: dict) -> dict:
     return {
         "estimatedPrice": _money(price),
         "currency": CURRENCY,
+        "inferredCurrency": inferred_currency(features["city"]),
+        "currencyVerified": False,
         "priceRange": price_range,
         "season": season,
         "confidence": confidence,

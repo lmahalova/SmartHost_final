@@ -132,7 +132,7 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
           {result && (
             <EstimateResult
               result={result}
-              baseline={apartment ? baseline : null}
+              baseline={apartment && features.city === apartment.city ? baseline : null}
               loading={loading}
               onApply={apartment && !changed ? applyPrice : null}
               applying={applying}

@@ -1,3 +1,4 @@
+import { formatEstimatedPrice } from "../estimateCurrency.js";
 import { capitalize } from "./fields.jsx";
 
 const STATUS_TEXT = {
@@ -32,9 +33,7 @@ function RangeBar({ range, estimate, current, formatPrice }) {
 }
 
 export default function EstimateResult({ result, baseline, loading, onApply, applying }) {
-  const formatPrice = (value) => value == null ? "—" : result.currency === "UNVERIFIED"
-    ? Math.round(value).toLocaleString("en-US") + " units"
-    : new Intl.NumberFormat("en-US", { style: "currency", currency: result.currency, maximumFractionDigits: 0 }).format(value);
+  const formatPrice = (value) => formatEstimatedPrice(value, result);
   const maxImpact = Math.max(...result.factors.map((f) => Math.abs(f.impact)), 1);
   const delta = baseline != null ? result.estimatedPrice - baseline : 0;
   const status = result.priceStatus && STATUS_TEXT[result.priceStatus];
@@ -48,6 +47,7 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
             {formatPrice(result.estimatedPrice)}
             <span>/ night</span>
           </div>
+          {result.inferredCurrency && <p className="muted">Expected local currency: {result.inferredCurrency} (dataset currency unverified; no conversion).</p>}
           {baseline != null && delta !== 0 && (
             <p className={"delta " + (delta > 0 ? "up" : "down")}>
               {delta > 0 ? "▲" : "▼"} {formatPrice(Math.abs(delta))} compared with the saved details
@@ -89,7 +89,7 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
 
       <div className="panel">
         <h3>Similar historical listings</h3>
-        <p className="muted">Kaggle snapshot, not live offers. Currency is unverified.</p>
+        <p className="muted">Kaggle snapshot, not live offers. Currency is unverified. Local currency labels are inferred, not converted.</p>
         <ul className="comparables">
           {result.comparables.map((c) => (
             <li key={c.id}>
