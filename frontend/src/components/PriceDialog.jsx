@@ -1,3 +1,4 @@
+import { formatEstimatedPrice } from "../estimateCurrency.js";
 import { useEffect, useState } from "react";
 import { api, formatPrice } from "../api.js";
 import EstimateResult from "./EstimateResult.jsx";
@@ -47,7 +48,7 @@ export default function PriceDialog({ token, apartment, onClose }) {
             </div>
             <div>
               <span>Estimated fair price</span>
-              <strong>{result ? `${Math.round(result.estimatedPrice).toLocaleString("en-US")} units` : "…"}</strong>
+              <strong>{result ? formatEstimatedPrice(result.estimatedPrice, result) : "…"}</strong>
             </div>
           </div>
 
