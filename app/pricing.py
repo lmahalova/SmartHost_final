@@ -1,24 +1,21 @@
-"""Baseline nightly-price estimator (FR-03, FR-04, FR-06, FR-07).
+"""ML nightly-price estimator (FR-03, FR-04, FR-06, FR-07).
 
 The input features are the columns of the Kaggle "Airbnb Rental Price
-Prediction" dataset (see app/dataset_schema.py). Until the scikit-learn /
-XGBoost model trained on that dataset is ready, SmartHost estimates prices with
-a transparent "comparables" approach that property appraisers also use:
+Prediction" dataset (see app/dataset_schema.py). SmartHost uses trained LightGBM for price predictions and retains the
+following historical comparables approach for indicative price ranges:
 
 1. A simple additive model assigns a value to every feature (location, room
    type, property type, rooms, capacity, amenities, host and review signals).
-   These values are also the per-feature explanation returned ("factors").
+   These values are used only for comparable spread.
 2. The K most similar market listings are selected (comparable listings).
 3. Each comparable's real price is adjusted for the feature differences between
-   it and the requested apartment, and the adjusted prices are averaged,
-   weighted by similarity.
-4. A season multiplier is applied and a price range is derived from how much
-   the adjusted comparables disagree with each other.
+   it and the requested apartment to estimate local price dispersion.
+4. A provisional season multiplier is applied to the ML prediction, with a
+   price range derived from how much the adjusted comparables disagree.
 
 Everything here is framework independent. `estimate()` takes validated features
 and returns a plain dict; `result["modelInput"]` is the same listing as a
-dataset row, so swapping in the trained model only means replacing the
-computation, not the API.
+dataset row, and the API response structure remains unchanged.
 """
 import math
 from typing import Optional
@@ -28,7 +25,6 @@ from .errors import ApiError
 from .market_data import market_candidates
 from .validation import FEATURE_FIELDS, validate_features, validate_nightly_price
 
-MODEL_NAME = "baseline-sqlite-comparables-v3"
 CURRENCY = "UNVERIFIED"
 COMPARABLE_COUNT = 5
 
@@ -180,29 +176,40 @@ def estimate(features: dict) -> dict:
         comparables.append({**listing, "amenities": list(listing["amenities"]),
                             "similarity": round(100.0 / (1.0 + d / 4.0))})
 
-    total_w = sum(weights)
-    market_value = sum(w * p for w, p in zip(weights, adjusted)) / total_w
-    variance = sum(w * (p - market_value) ** 2 for w, p in zip(weights, adjusted)) / total_w
+    # The historical comparables still determine market coverage and provide context.
+    # Price and feature contributions now come from the trained model.
+    from ml.predict import explain_price, metadata
+    canonical = _canonical_city(features["city"])
+    model_features = dict(features, city=canonical)
+    kind = "extended" if features.get("hostIsSuperhost") or features.get("numberOfReviews", 0) else "core"
+    owned = set(features.get("amenities", []))
+    missing = [a for a in AMENITIES if a not in owned]
+    raw, contributions, base, changes = explain_price(model_features, kind, missing)
+    market_value = max(1.0, raw)
     price = market_value * multiplier
-
+    # Retain the existing indicative comparable-spread range, not a statistical interval.
+    total_w = sum(weights)
+    comparable_mean = sum(w * p for w, p in zip(weights, adjusted)) / total_w
+    variance = sum(w * (p - comparable_mean) ** 2 for w, p in zip(weights, adjusted)) / total_w
     half_width = min(max(0.10 * price, math.sqrt(variance) * multiplier), 0.35 * price)
     price_range = {"min": _money(price - half_width), "max": _money(price + half_width)}
 
-    factors = [{"feature": key, "label": label, "impact": round(value, 2)}
-               for key, label, value in _feature_values(features)
-               if key == "city" or value != 0]
-    market_adj = market_value - model_value
-    if abs(market_adj) >= 0.5:
-        factors.append({"feature": "market", "label": "Comparable listings adjustment",
-                        "impact": round(market_adj, 2)})
+    labels = {"city": "Location", "property_type": "Property type", "room_type": "Room type",
+              "host_is_superhost": "Superhost", "number_of_reviews": "Review count",
+              "review_scores_rating": "Review rating"}
+    factors = [{"feature": "modelBase", "label": "Model baseline", "impact": round(base, 2)}]
+    for key, value in contributions.items():
+        if key == "city" or abs(value) >= 0.005:
+            factors.append({"feature": key, "label": labels.get(key, key.removeprefix("amenity_").replace("_", " ").capitalize()),
+                            "impact": round(value, 2)})
+    if market_value != raw:
+        factors.append({"feature": "floor", "label": "Minimum estimate adjustment", "impact": round(market_value - raw, 2)})
     if season != DEFAULT_SEASON:
         factors.append({"feature": "season", "label": f"{season.capitalize()} season",
                         "impact": round(price - market_value, 2)})
-
-    owned = set(features.get("amenities", []))
     suggestions = sorted(
-        ({"amenity": a, "label": a, "estimatedIncrease": _money(AMENITY_PREMIUM[a] * multiplier)}
-         for a in AMENITIES if a not in owned and a in AMENITY_PREMIUM),
+        ({"amenity": a, "label": a, "estimatedIncrease": _money((max(1.0, raw + delta) - market_value) * multiplier)}
+         for a, delta in changes.items() if _money((max(1.0, raw + delta) - market_value) * multiplier) > 0),
         key=lambda s: (-s["estimatedIncrease"], s["amenity"]))[:3]
 
     city_known = _canonical_city(features["city"]) is not None
@@ -225,9 +232,10 @@ def estimate(features: dict) -> dict:
         "comparables": comparables,
         "suggestions": suggestions,
         "summary": _summary(features, price, factors, len(comparables), city_known),
-        "model": {"name": MODEL_NAME,
-                  "note": "Historical Kaggle prices; currency not verified. This is a heuristic, not a trained ML model. "
-                          "Season and feature adjustments are provisional; price comparison with USD is disabled."},
+        "model": {"name": metadata()["version"] + "-" + kind,
+                  "note": "Trained LightGBM on historical Kaggle prices; currency unverified. "
+                          "Factors are model contributions, not causal effects. Suggestions are model what-if estimates. "
+                          "Season, range and confidence are heuristic; price comparison with USD is disabled."},
         "input": {k: features.get(k) for k in FEATURE_FIELDS},
         "modelInput": to_dataset_row(features),
         "currentPrice": current,
@@ -246,14 +254,14 @@ def _price_status(current: Optional[float], price_range: dict) -> Optional[str]:
 
 
 def _summary(features: dict, price: float, factors: list, n_comps: int, city_known: bool) -> str:
-    """Plain-language explanation (placeholder for the LLM explanation, FR-05)."""
-    drivers = sorted((f for f in factors if f["feature"] not in ("city", "market")),
+    """Plain-language summary of model contributions (not an LLM response)."""
+    drivers = sorted((f for f in factors if f["feature"] not in ("city", "market", "modelBase", "floor")),
                      key=lambda f: -abs(f["impact"]))
     up = [f["label"] for f in drivers if f["impact"] > 0][:2]
     down = [f["label"] for f in drivers if f["impact"] < 0][:1]
     text = (f"{features['propertyType']} ({features['roomType']}) in {features['city']} for "
             f"{_plural(features['accommodates'], 'guest')}: estimated at about {round(price)} dataset price units per night, "
-            f"based on {n_comps} comparable listings.")
+            f"using a trained LightGBM model, with {n_comps} historical comparable listings for context.")
     if up:
         text += " The price is pushed up mostly by: " + ", ".join(up) + "."
     if down:
