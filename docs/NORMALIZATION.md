@@ -1,0 +1,6 @@
+# Target normalization experiment
+
+Run from the project root: `python -m ml.normalize_train --iterations 200`.
+The script checks the CSV fingerprint and split partition; city medians are calculated only on training data. It compares deployed models with log1p and city-median targets, reverses transformations before evaluation, and writes candidates to a separate directory. Do not overwrite models/ with these candidates. The recorded run used 200 boosting iterations maximum, four threads, and validation RMSE early stopping; a longer run may change results. This is not an exhaustive controlled hyperparameter search. Existing deployed models had different training budgets. No additional test-set evaluation was used because that split has already been examined in earlier development.
+
+Both deployed models retain the best validation RMSE. Log targets improve MAE and MAPE but increase RMSE. City normalization did not improve these metrics in this run. Retain deployed models under the previously established RMSE criterion. Mixed possible currencies make aggregate raw-unit metrics imperfect; MAPE is also reported. Currency normalization was not attempted because the dataset currency and historical exchange-rate date are unverified.
