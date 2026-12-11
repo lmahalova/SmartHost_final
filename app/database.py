@@ -61,9 +61,15 @@ def initialize_database(path=None):
 
 
 def initialize_application():
-    """Initialize application tables and seed demo data once, without touching market data."""
+    """Initialize application tables and seed demo data once.
+
+    Market data is only added when the market table is empty: then the small built-in sample of
+    Kaggle training listings is loaded (app/market_sample.py), so similar listings work without an
+    import. Imported market data is never touched.
+    """
     from .accounts import seed_demo_accounts
-    from .store import seed_demo_apartments
+    from .market_sample import load_sample_if_empty
+    from .store import relocate_legacy_demo_apartments, seed_demo_apartments
     initialize_database()
     with connect_db() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -71,3 +77,6 @@ def initialize_application():
             seed_demo_accounts(conn)
             seed_demo_apartments(conn)
             conn.execute("INSERT INTO app_metadata VALUES ('demo_seeded', '1')")
+        # Older databases were seeded with demo apartments in cities outside the dataset.
+        relocate_legacy_demo_apartments(conn)
+        load_sample_if_empty(conn)

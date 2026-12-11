@@ -1,3 +1,4 @@
+import { LayoutGrid, MapPin, Sparkles } from "lucide-react";
 import { AmenityPicker, Field, Stepper } from "./fields.jsx";
 
 // Listing features used by the price model. Names and allowed values follow the
@@ -95,14 +96,20 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
 
   return (
     <>
-      <Field label="City" htmlFor={id("city")} error={errors.city}>
-        <input id={id("city")} list={id("city-list")} value={values.city} placeholder="London"
-          onChange={(e) => set("city")(e.target.value)} />
-        <datalist id={id("city-list")}>
-          {(options?.cities || []).map((c) => <option key={c} value={c} />)}
-        </datalist>
-      </Field>
+      <fieldset className="group">
+        <legend><MapPin className="icon" aria-hidden />Location</legend>
+        <Field label="City" htmlFor={id("city")} error={errors.city}
+          hint={errors.city ? undefined : "One of the dataset's cities, for example London or Amsterdam."}>
+          <input id={id("city")} list={id("city-list")} value={values.city} placeholder="London"
+            onChange={(e) => set("city")(e.target.value)} />
+          <datalist id={id("city-list")}>
+            {(options?.cities || []).map((c) => <option key={c} value={c} />)}
+          </datalist>
+        </Field>
+      </fieldset>
 
+      <fieldset className="group">
+      <legend><LayoutGrid className="icon" aria-hidden />Space</legend>
       <div className="grid-2">
         <Field label="Room type" htmlFor={id("room")} error={errors.roomType}>
           <select id={id("room")} value={values.roomType} onChange={(e) => changeRoomType(e.target.value)}>
@@ -130,10 +137,13 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
           <Stepper label="bathrooms" value={values.bathrooms} min={0} max={50} step={0.5} onChange={set("bathrooms")} />
         </Field>
       </div>
+      </fieldset>
 
-      <Field label="Amenities" error={errors.amenities}>
+      <fieldset className="group">
+        <legend><Sparkles className="icon" aria-hidden />Amenities</legend>
+        {errors.amenities && <p className="field-error" role="alert">{errors.amenities}</p>}
         <AmenityPicker options={options?.amenities || []} value={values.amenities} onChange={set("amenities")} />
-      </Field>
+      </fieldset>
     </>
   );
 }

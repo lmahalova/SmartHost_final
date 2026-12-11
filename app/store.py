@@ -26,28 +26,58 @@ def _seed() -> list:
             "latitude": None, "longitude": None, "description": desc, "nightlyPrice": price,
             "createdAt": "2026-10-01T09:00:00Z", "updatedAt": "2026-10-01T09:00:00Z",
         }
+    # Cities are Kaggle dataset locations, so "Estimate" and "View price" work for every demo apartment.
     return [
         # User A
-        apt("apt_101", "user-a", "Sunny flat near Fountain Square", "Baku", "Entire rental unit",
+        apt("apt_101", "user-a", "Sunny flat near Vondelpark", "Amsterdam", "Entire rental unit",
             "Entire home/apt", 4, 2, 2, 1.0, ["Wifi", "Kitchen", "Air conditioning"], 65.0,
             "Bright 2-bedroom flat in the city centre.", superhost=True, reviews=42, rating=4.8),
-        apt("apt_102", "user-a", "Cosy studio by the Boulevard", "Baku", "Entire rental unit",
+        apt("apt_102", "user-a", "Cosy studio by the Thames", "London", "Entire rental unit",
             "Entire home/apt", 2, 0, 1, 1.0, ["Wifi", "TV", "Waterfront"], 48.0, reviews=12, rating=4.6),
-        apt("apt_103", "user-a", "Mountain loft in Gabala", "Gabala", "Entire loft",
+        apt("apt_103", "user-a", "Loft in the Gothic Quarter", "Barcelona", "Entire loft",
             "Entire home/apt", 6, 3, 3, 2.0, ["Wifi", "Free parking on premises", "Patio or balcony", "Kitchen"],
-            90.0, "Quiet loft with mountain views."),
+            90.0, "Quiet loft with a view over the old town."),
         # User B
-        apt("apt_201", "user-b", "Family house in Sheki", "Sheki", "Entire home",
+        apt("apt_201", "user-b", "Family house in Lisbon", "Lisbon", "Entire home",
             "Entire home/apt", 8, 4, 5, 2.0, ["Wifi", "Free parking on premises", "Kitchen", "Washer"],
             110.0, "Spacious house close to the old town.", reviews=27, rating=4.7),
-        apt("apt_202", "user-b", "Modern apartment in Ganja", "Ganja", "Entire rental unit",
+        apt("apt_202", "user-b", "Modern apartment in Berlin Mitte", "Berlin", "Entire rental unit",
             "Entire home/apt", 3, 1, 2, 1.0, ["Wifi", "Elevator", "Air conditioning"], 55.0),
         # Administrator
-        apt("apt_301", "admin", "Demo listing owned by admin", "Baku", "Entire rental unit",
+        apt("apt_301", "admin", "Demo listing owned by admin", "Paris", "Entire rental unit",
             "Entire home/apt", 2, 1, 1, 1.0, ["Wifi"], None,
             "Used to demonstrate that admins own resources too."),
     ]
     # NOTE: "apt_999" is intentionally NOT seeded -> use it to demonstrate 404.
+
+
+# Demo apartments as first seeded in Azerbaijani cities, which are not in the Kaggle dataset.
+# id -> (original title, original city, original description)
+_LEGACY_DEMO = {
+    "apt_101": ("Sunny flat near Fountain Square", "Baku", "Bright 2-bedroom flat in the city centre."),
+    "apt_102": ("Cosy studio by the Boulevard", "Baku", None),
+    "apt_103": ("Mountain loft in Gabala", "Gabala", "Quiet loft with mountain views."),
+    "apt_201": ("Family house in Sheki", "Sheki", "Spacious house close to the old town."),
+    "apt_202": ("Modern apartment in Ganja", "Ganja", None),
+    "apt_301": ("Demo listing owned by admin", "Baku", "Used to demonstrate that admins own resources too."),
+}
+
+
+def relocate_legacy_demo_apartments(conn):
+    """Move demo apartments seeded in non-dataset cities to their dataset-city versions.
+
+    Databases created before the move still hold the Baku/Gabala/Sheki/Ganja demo apartments, whose
+    estimates fail. Only apartments that still have their original title and city are updated, so
+    anything a user edited is left alone. Safe to run on every start.
+    """
+    for item in _seed():
+        old_title, old_city, _ = _LEGACY_DEMO[item["id"]]
+        try:
+            conn.execute("UPDATE apartments SET title = ?, city = ?, description = ? "
+                         "WHERE id = ? AND title = ? AND city = ?",
+                         (item["title"], item["city"], item["description"], item["id"], old_title, old_city))
+        except sqlite3.IntegrityError:
+            pass  # the owner already has an apartment with the new title: keep theirs untouched
 
 
 COLUMNS = {"id": "id", "ownerId": "owner_id", "title": "title", **FEATURE_COLUMNS,

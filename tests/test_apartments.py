@@ -57,7 +57,7 @@ def test_update_replaces_apartment():
 
 
 def test_duplicate_title_conflict():
-    r = client.post("/api/v1/apartments", json={**NEW, "title": "cosy studio by the boulevard"}, headers=A)
+    r = client.post("/api/v1/apartments", json={**NEW, "title": "cosy studio by the thames"}, headers=A)
     assert r.status_code == 409
 
 

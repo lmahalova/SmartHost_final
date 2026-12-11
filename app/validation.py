@@ -57,7 +57,7 @@ APARTMENT_BODY_SCHEMA = {
     "required": list(REQUIRED_FIELDS),
     "additionalProperties": False,
     "properties": {
-        "title": {"type": "string", "minLength": 3, "maxLength": 100, "example": "Sunny flat near Fountain Square",
+        "title": {"type": "string", "minLength": 3, "maxLength": 100, "example": "Sunny flat near Vondelpark",
                   "description": "Dataset column: name"},
         **FEATURE_PROPERTIES,
         "description": {"type": "string", "maxLength": 500},
