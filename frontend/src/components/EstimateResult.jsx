@@ -7,7 +7,7 @@ const STATUS_TEXT = {
   overpriced: { label: "Overpriced", text: "Your current price is above the fair range — guests may choose other places." },
 };
 
-function RangeBar({ range, estimate, current, formatPrice }) {
+function RangeBar({ range, estimate, current, formatPrice, synthetic = false }) {
   const values = [range.min, range.max, estimate, current].filter((v) => v != null);
   const lo = Math.min(...values) * 0.85;
   const hi = Math.max(...values) * 1.15;
@@ -27,13 +27,14 @@ function RangeBar({ range, estimate, current, formatPrice }) {
         <span style={{ left: pos(range.min) }}>{formatPrice(range.min)}</span>
         <span style={{ left: pos(range.max) }}>{formatPrice(range.max)}</span>
       </div>
-      <p className="range-caption">Fair price range for similar listings</p>
+      <p className="range-caption">{synthetic ? "Illustrative scenario range" : "Fair price range for similar listings"}</p>
     </div>
   );
 }
 
 export default function EstimateResult({ result, baseline, loading, onApply, applying }) {
   const formatPrice = (value) => formatEstimatedPrice(value, result);
+  const synthetic = result.model?.name === "baku-synthetic-v1";
   const maxImpact = Math.max(...result.factors.map((f) => Math.abs(f.impact)), 1);
   const delta = baseline != null ? result.estimatedPrice - baseline : 0;
   const status = result.priceStatus && STATUS_TEXT[result.priceStatus];
@@ -42,7 +43,7 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
     <div className={"result" + (loading ? " updating" : "")} aria-live="polite">
       <div className="result-hero">
         <div>
-          <p className="eyebrow">Estimated nightly price</p>
+          <p className="eyebrow">{synthetic ? "Synthetic nightly price demo" : "Estimated nightly price"}</p>
           <div className="big-price">
             {formatPrice(result.estimatedPrice)}
             <span>/ night</span>
@@ -59,9 +60,9 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
         </div>
       </div>
 
-      <RangeBar range={result.priceRange} estimate={result.estimatedPrice} current={result.currency === "UNVERIFIED" ? null : result.currentPrice} formatPrice={formatPrice} />
+      <RangeBar range={result.priceRange} estimate={result.estimatedPrice} current={result.currency === "UNVERIFIED" ? null : result.currentPrice} formatPrice={formatPrice} synthetic={synthetic} />
       {status && <p className="status-text">{status.text}</p>}
-      {!loading && result.currency !== "UNVERIFIED" && onApply && result.currentPrice !== result.estimatedPrice && (
+      {!synthetic && !loading && result.currency !== "UNVERIFIED" && onApply && result.currentPrice !== result.estimatedPrice && (
         <button className="btn primary small" onClick={onApply} disabled={applying}>
           {applying ? "Saving…" : `Use ${formatPrice(result.estimatedPrice)} as my price`}
         </button>
@@ -88,7 +89,7 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
 
       <div className="panel">
         <h3>Similar historical listings</h3>
-        <p className="muted">Kaggle snapshot, not live offers. Currency is unverified.</p>
+        <p className="muted">{synthetic ? "No observed Baku rental comparables available." : "Kaggle snapshot, not live offers. Currency is unverified."}</p>
         <ul className="comparables">
           {result.comparables.map((c) => (
             <li key={c.id}>
@@ -109,7 +110,7 @@ export default function EstimateResult({ result, baseline, loading, onApply, app
       </div>
 
       <details className="panel model-input">
-        <summary>Model input (Kaggle dataset columns)</summary>
+        <summary>{synthetic ? "Synthetic model inputs" : "Model input (Kaggle dataset columns)"}</summary>
         <table>
           <tbody>
             {Object.entries(result.modelInput).map(([column, value]) => (

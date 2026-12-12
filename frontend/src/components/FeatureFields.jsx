@@ -102,6 +102,9 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
           {(options?.cities || []).map((c) => <option key={c} value={c} />)}
         </datalist>
       </Field>
+      {["baku", "bakı", "baki", "баку"].includes(values.city.trim().toLowerCase()) && (
+        <p className="muted">Baku: synthetic rental demo, entire apartments only. Bedrooms 0–5, beds 1–10, bathrooms 0.5–3, guests 1–12. Not validated against actual rents.</p>
+      )}
 
       <div className="grid-2">
         <Field label="Room type" htmlFor={id("room")} error={errors.roomType}>
