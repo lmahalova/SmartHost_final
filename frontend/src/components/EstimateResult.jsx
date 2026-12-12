@@ -1,3 +1,4 @@
+import { formatEstimatedPrice } from "../estimateCurrency.js";
 import { capitalize } from "./fields.jsx";
 
 const STATUS_TEXT = {
@@ -32,9 +33,7 @@ function RangeBar({ range, estimate, current, formatPrice }) {
 }
 
 export default function EstimateResult({ result, baseline, loading, onApply, applying }) {
-  const formatPrice = (value) => value == null ? "—" : result.currency === "UNVERIFIED"
-    ? Math.round(value).toLocaleString("en-US") + " units"
-    : new Intl.NumberFormat("en-US", { style: "currency", currency: result.currency, maximumFractionDigits: 0 }).format(value);
+  const formatPrice = (value) => formatEstimatedPrice(value, result);
   const maxImpact = Math.max(...result.factors.map((f) => Math.abs(f.impact)), 1);
   const delta = baseline != null ? result.estimatedPrice - baseline : 0;
   const status = result.priceStatus && STATUS_TEXT[result.priceStatus];

@@ -35,3 +35,13 @@ def test_case_insensitive_city_and_season(market_db):
     result = response.json()["data"]
     assert result["estimatedPrice"] == round(predict_price(BASE)["estimatedPrice"] * 1.2)
     assert sum(f["impact"] for f in result["factors"]) == pytest.approx(result["estimatedPrice"], abs=0.8)
+
+@pytest.mark.parametrize('kind', ['core', 'extended'])
+@pytest.mark.parametrize('city', ['London', 'Paris', 'New York City', 'Barcelona', 'Toronto'])
+def test_amenities_do_not_reduce_estimated_price(kind, city):
+    from app.dataset_schema import AMENITIES
+    features = dict(BASE, city=city)
+    for amenity in AMENITIES:
+        without = dict(features, amenities=[a for a in features['amenities'] if a != amenity])
+        with_amenity = dict(without, amenities=without['amenities'] + [amenity])
+        assert predict_price(with_amenity, kind)['estimatedPrice'] >= predict_price(without, kind)['estimatedPrice'] - 1e-7

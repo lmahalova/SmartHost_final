@@ -1,5 +1,5 @@
 {
-  "version": "smarthost-lgbm-v2",
+  "version": "smarthost-lgbm-v3-monotonic-amenities",
   "currency": "UNVERIFIED",
   "target": "price",
   "source_sha256": "6be48d3b9a1786f822292d61e5510e70e524b6af6c68972beeff73bfe9cb80c2",
@@ -301,19 +301,54 @@
         "guests_per_bath",
         "beds_per_bedroom"
       ],
-      "iterations": 389,
+      "iterations": 260,
       "test_metrics": {
-        "MAE": 69.18958450928459,
-        "RMSE": 111.63949263234707,
-        "R2": 0.673559124785354
+        "MAE": 70.94647840112233,
+        "RMSE": 114.29155926262958,
+        "R2": 0.6578652862258463
       },
-      "candidate": "wide",
+      "candidate": "monotonic_amenities",
       "augmented": true,
       "validation_metrics": {
-        "MAE": 70.24459241694835,
-        "RMSE": 113.75429401696027,
-        "R2": 0.6656716265101553
-      }
+        "MAE": 71.834506597634,
+        "RMSE": 116.79948694202398,
+        "R2": 0.6475321521738313
+      },
+      "monotone_constraints": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
     },
     "extended": {
       "filename": "price_extended.txt",
@@ -351,14 +386,53 @@
         "number_of_reviews",
         "review_scores_rating"
       ],
-      "iterations": 1200,
+      "iterations": 298,
       "test_metrics": {
-        "MAE": 67.85859010041486,
-        "RMSE": 109.98916072419853,
-        "R2": 0.683139136267394
+        "MAE": 69.69975912141078,
+        "RMSE": 112.64274153740507,
+        "R2": 0.667665636922804
       },
       "augmented": false,
-      "candidate": "v1"
+      "candidate": "monotonic_amenities",
+      "validation_metrics": {
+        "MAE": 70.3444408541178,
+        "RMSE": 114.44887878638886,
+        "R2": 0.6615763373588254
+      },
+      "monotone_constraints": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ]
     }
   },
   "versions": {

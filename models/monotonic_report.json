@@ -1,0 +1,642 @@
+{
+  "core": {
+    "baseline_validation": {
+      "MAE": 70.24459241694835,
+      "RMSE": 113.75429401696027,
+      "R2": 0.6656716265101553
+    },
+    "baseline_test": {
+      "MAE": 69.18958450928459,
+      "RMSE": 111.63949263234707,
+      "R2": 0.673559124785354
+    },
+    "baseline_sensitivity": {
+      "amenity_Wifi": {
+        "tested": 500,
+        "decreases": 159,
+        "increases": 341,
+        "mean_delta": 5.914251204126869,
+        "min_delta": -68.82988138825021
+      },
+      "amenity_Kitchen": {
+        "tested": 500,
+        "decreases": 293,
+        "increases": 207,
+        "mean_delta": -3.2131481857206445,
+        "min_delta": -125.39398995740777
+      },
+      "amenity_Air conditioning": {
+        "tested": 500,
+        "decreases": 122,
+        "increases": 378,
+        "mean_delta": 11.188192153832647,
+        "min_delta": -39.2216987711754
+      },
+      "amenity_Heating": {
+        "tested": 500,
+        "decreases": 241,
+        "increases": 258,
+        "mean_delta": 1.738004558260172,
+        "min_delta": -55.50755598067144
+      },
+      "amenity_Washer": {
+        "tested": 500,
+        "decreases": 329,
+        "increases": 171,
+        "mean_delta": -3.5407280043662084,
+        "min_delta": -67.93130526269783
+      },
+      "amenity_Dryer": {
+        "tested": 500,
+        "decreases": 151,
+        "increases": 349,
+        "mean_delta": 7.539120502055553,
+        "min_delta": -32.971404425357434
+      },
+      "amenity_TV": {
+        "tested": 500,
+        "decreases": 220,
+        "increases": 279,
+        "mean_delta": 1.2892716716505883,
+        "min_delta": -71.27734871650819
+      },
+      "amenity_Free parking on premises": {
+        "tested": 500,
+        "decreases": 289,
+        "increases": 211,
+        "mean_delta": -4.942709535879292,
+        "min_delta": -102.41334031264375
+      },
+      "amenity_Pool": {
+        "tested": 500,
+        "decreases": 62,
+        "increases": 438,
+        "mean_delta": 23.757341547392425,
+        "min_delta": -69.13795264307367
+      },
+      "amenity_Hot tub": {
+        "tested": 500,
+        "decreases": 36,
+        "increases": 464,
+        "mean_delta": 30.95522378953528,
+        "min_delta": -59.912357855883215
+      },
+      "amenity_Elevator": {
+        "tested": 500,
+        "decreases": 117,
+        "increases": 383,
+        "mean_delta": 11.920603436446406,
+        "min_delta": -49.37547789340806
+      },
+      "amenity_Gym": {
+        "tested": 500,
+        "decreases": 75,
+        "increases": 425,
+        "mean_delta": 16.2840816757996,
+        "min_delta": -101.36857675505644
+      },
+      "amenity_Dedicated workspace": {
+        "tested": 500,
+        "decreases": 218,
+        "increases": 282,
+        "mean_delta": 1.7397314379417472,
+        "min_delta": -49.2773087098725
+      },
+      "amenity_Self check-in": {
+        "tested": 500,
+        "decreases": 350,
+        "increases": 150,
+        "mean_delta": -4.699562888374476,
+        "min_delta": -81.92967867276963
+      },
+      "amenity_Patio or balcony": {
+        "tested": 500,
+        "decreases": 194,
+        "increases": 306,
+        "mean_delta": 2.920332698857645,
+        "min_delta": -99.99581725177165
+      },
+      "amenity_Waterfront": {
+        "tested": 500,
+        "decreases": 89,
+        "increases": 411,
+        "mean_delta": 24.90697314857183,
+        "min_delta": -58.339101218074234
+      },
+      "amenity_Hot water": {
+        "tested": 500,
+        "decreases": 383,
+        "increases": 117,
+        "mean_delta": -12.543597557057932,
+        "min_delta": -251.3849598782685
+      },
+      "amenity_Dishwasher": {
+        "tested": 500,
+        "decreases": 53,
+        "increases": 447,
+        "mean_delta": 22.76434445173663,
+        "min_delta": -47.865754223507
+      },
+      "amenity_Microwave": {
+        "tested": 500,
+        "decreases": 341,
+        "increases": 159,
+        "mean_delta": -4.439028789477711,
+        "min_delta": -157.7431573944517
+      },
+      "amenity_Refrigerator": {
+        "tested": 500,
+        "decreases": 351,
+        "increases": 149,
+        "mean_delta": -4.093957108693647,
+        "min_delta": -91.83663763371248
+      },
+      "amenity_Pets allowed": {
+        "tested": 500,
+        "decreases": 312,
+        "increases": 188,
+        "mean_delta": -4.232318229386054,
+        "min_delta": -120.69099903938184
+      }
+    },
+    "validation": {
+      "MAE": 71.834506597634,
+      "RMSE": 116.79948694202398,
+      "R2": 0.6475321521738313
+    },
+    "test": {
+      "MAE": 70.94647840112233,
+      "RMSE": 114.29155926262958,
+      "R2": 0.6578652862258463
+    },
+    "sensitivity": {
+      "amenity_Wifi": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 392,
+        "mean_delta": 4.401329519522122,
+        "min_delta": 0.0
+      },
+      "amenity_Kitchen": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 27,
+        "mean_delta": 0.4468847483721117,
+        "min_delta": 0.0
+      },
+      "amenity_Air conditioning": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 489,
+        "mean_delta": 11.214436616345713,
+        "min_delta": 0.0
+      },
+      "amenity_Heating": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 22,
+        "mean_delta": 0.3781846460859419,
+        "min_delta": 0.0
+      },
+      "amenity_Washer": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 48,
+        "mean_delta": 0.563562920245138,
+        "min_delta": 0.0
+      },
+      "amenity_Dryer": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 433,
+        "mean_delta": 3.407249114433693,
+        "min_delta": 0.0
+      },
+      "amenity_TV": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 365,
+        "mean_delta": 2.3240660198115797,
+        "min_delta": 0.0
+      },
+      "amenity_Free parking on premises": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 23,
+        "mean_delta": 0.3725853529545106,
+        "min_delta": 0.0
+      },
+      "amenity_Pool": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 497,
+        "mean_delta": 22.893126506248876,
+        "min_delta": 0.0
+      },
+      "amenity_Hot tub": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 497,
+        "mean_delta": 31.087948077553786,
+        "min_delta": 0.0
+      },
+      "amenity_Elevator": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 487,
+        "mean_delta": 9.837831050525125,
+        "min_delta": 0.0
+      },
+      "amenity_Gym": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 444,
+        "mean_delta": 10.142789366386053,
+        "min_delta": 0.0
+      },
+      "amenity_Dedicated workspace": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 44,
+        "mean_delta": 0.6911682664513764,
+        "min_delta": 0.0
+      },
+      "amenity_Self check-in": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 18,
+        "mean_delta": 0.24941972015300212,
+        "min_delta": 0.0
+      },
+      "amenity_Patio or balcony": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 22,
+        "mean_delta": 0.39865554475634934,
+        "min_delta": 0.0
+      },
+      "amenity_Waterfront": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 499,
+        "mean_delta": 23.18948170324608,
+        "min_delta": 0.0
+      },
+      "amenity_Hot water": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 25,
+        "mean_delta": 0.3305045850543682,
+        "min_delta": 0.0
+      },
+      "amenity_Dishwasher": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 494,
+        "mean_delta": 14.30750567988741,
+        "min_delta": 0.0
+      },
+      "amenity_Microwave": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 27,
+        "mean_delta": 0.4351843050973616,
+        "min_delta": 0.0
+      },
+      "amenity_Refrigerator": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 22,
+        "mean_delta": 0.3299605281686254,
+        "min_delta": 0.0
+      },
+      "amenity_Pets allowed": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 19,
+        "mean_delta": 0.31196594748894,
+        "min_delta": 0.0
+      }
+    }
+  },
+  "extended": {
+    "baseline_validation": {
+      "MAE": 68.76203531226456,
+      "RMSE": 111.61587975712605,
+      "R2": 0.6781232482180928
+    },
+    "baseline_test": {
+      "MAE": 67.85859010041486,
+      "RMSE": 109.98916072419853,
+      "R2": 0.683139136267394
+    },
+    "baseline_sensitivity": {
+      "amenity_Wifi": {
+        "tested": 500,
+        "decreases": 166,
+        "increases": 334,
+        "mean_delta": 6.770520763149769,
+        "min_delta": -49.9718015269641
+      },
+      "amenity_Kitchen": {
+        "tested": 500,
+        "decreases": 286,
+        "increases": 214,
+        "mean_delta": -2.2740070237774397,
+        "min_delta": -102.46315859954143
+      },
+      "amenity_Air conditioning": {
+        "tested": 500,
+        "decreases": 127,
+        "increases": 373,
+        "mean_delta": 10.538613758673412,
+        "min_delta": -53.48175539831499
+      },
+      "amenity_Heating": {
+        "tested": 500,
+        "decreases": 175,
+        "increases": 325,
+        "mean_delta": 4.031770305278889,
+        "min_delta": -57.93121340400552
+      },
+      "amenity_Washer": {
+        "tested": 500,
+        "decreases": 374,
+        "increases": 126,
+        "mean_delta": -5.563447307428449,
+        "min_delta": -86.5742574597561
+      },
+      "amenity_Dryer": {
+        "tested": 500,
+        "decreases": 120,
+        "increases": 380,
+        "mean_delta": 9.099551378957942,
+        "min_delta": -48.57787302444984
+      },
+      "amenity_TV": {
+        "tested": 500,
+        "decreases": 252,
+        "increases": 248,
+        "mean_delta": 0.544346374203071,
+        "min_delta": -50.66370905072722
+      },
+      "amenity_Free parking on premises": {
+        "tested": 500,
+        "decreases": 293,
+        "increases": 207,
+        "mean_delta": -5.5567124501770735,
+        "min_delta": -90.30441755035844
+      },
+      "amenity_Pool": {
+        "tested": 500,
+        "decreases": 57,
+        "increases": 443,
+        "mean_delta": 22.957984368767455,
+        "min_delta": -64.99293084760671
+      },
+      "amenity_Hot tub": {
+        "tested": 500,
+        "decreases": 26,
+        "increases": 474,
+        "mean_delta": 29.991517674902106,
+        "min_delta": -34.76701413159776
+      },
+      "amenity_Elevator": {
+        "tested": 500,
+        "decreases": 115,
+        "increases": 385,
+        "mean_delta": 12.74406921949759,
+        "min_delta": -50.56647902852728
+      },
+      "amenity_Gym": {
+        "tested": 500,
+        "decreases": 80,
+        "increases": 420,
+        "mean_delta": 11.703087833365757,
+        "min_delta": -56.553189729950134
+      },
+      "amenity_Dedicated workspace": {
+        "tested": 500,
+        "decreases": 225,
+        "increases": 275,
+        "mean_delta": 1.127631300879386,
+        "min_delta": -59.826407776745384
+      },
+      "amenity_Self check-in": {
+        "tested": 500,
+        "decreases": 313,
+        "increases": 187,
+        "mean_delta": -2.219610066568071,
+        "min_delta": -70.30757652661708
+      },
+      "amenity_Patio or balcony": {
+        "tested": 500,
+        "decreases": 187,
+        "increases": 313,
+        "mean_delta": 3.0965417532895705,
+        "min_delta": -43.1168730813888
+      },
+      "amenity_Waterfront": {
+        "tested": 500,
+        "decreases": 58,
+        "increases": 442,
+        "mean_delta": 25.159466707789722,
+        "min_delta": -48.26894794782453
+      },
+      "amenity_Hot water": {
+        "tested": 500,
+        "decreases": 388,
+        "increases": 112,
+        "mean_delta": -9.97508532850594,
+        "min_delta": -152.6648930764514
+      },
+      "amenity_Dishwasher": {
+        "tested": 500,
+        "decreases": 53,
+        "increases": 447,
+        "mean_delta": 18.528215025606105,
+        "min_delta": -69.99977879269773
+      },
+      "amenity_Microwave": {
+        "tested": 500,
+        "decreases": 377,
+        "increases": 123,
+        "mean_delta": -5.781931859915709,
+        "min_delta": -117.42019975874592
+      },
+      "amenity_Refrigerator": {
+        "tested": 500,
+        "decreases": 262,
+        "increases": 237,
+        "mean_delta": -0.6761918222199638,
+        "min_delta": -106.20815558811023
+      },
+      "amenity_Pets allowed": {
+        "tested": 500,
+        "decreases": 314,
+        "increases": 186,
+        "mean_delta": -4.757470605202938,
+        "min_delta": -91.97857015727556
+      }
+    },
+    "validation": {
+      "MAE": 70.3444408541178,
+      "RMSE": 114.44887878638886,
+      "R2": 0.6615763373588254
+    },
+    "test": {
+      "MAE": 69.69975912141078,
+      "RMSE": 112.64274153740507,
+      "R2": 0.667665636922804
+    },
+    "sensitivity": {
+      "amenity_Wifi": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 414,
+        "mean_delta": 5.5462882897027335,
+        "min_delta": 0.0
+      },
+      "amenity_Kitchen": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 25,
+        "mean_delta": 0.34891953134008596,
+        "min_delta": 0.0
+      },
+      "amenity_Air conditioning": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 464,
+        "mean_delta": 7.356141893911212,
+        "min_delta": 0.0
+      },
+      "amenity_Heating": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 84,
+        "mean_delta": 0.9170917449838665,
+        "min_delta": 0.0
+      },
+      "amenity_Washer": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 18,
+        "mean_delta": 0.39894049984509955,
+        "min_delta": 0.0
+      },
+      "amenity_Dryer": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 438,
+        "mean_delta": 6.023211022114243,
+        "min_delta": 0.0
+      },
+      "amenity_TV": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 36,
+        "mean_delta": 0.7561662531189793,
+        "min_delta": 0.0
+      },
+      "amenity_Free parking on premises": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 20,
+        "mean_delta": 0.3422907934114313,
+        "min_delta": 0.0
+      },
+      "amenity_Pool": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 493,
+        "mean_delta": 18.859486435017324,
+        "min_delta": 0.0
+      },
+      "amenity_Hot tub": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 497,
+        "mean_delta": 29.07099489021191,
+        "min_delta": 0.0
+      },
+      "amenity_Elevator": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 493,
+        "mean_delta": 11.778714234094597,
+        "min_delta": 0.0
+      },
+      "amenity_Gym": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 434,
+        "mean_delta": 10.322966458952672,
+        "min_delta": 0.0
+      },
+      "amenity_Dedicated workspace": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 40,
+        "mean_delta": 0.7082098907326653,
+        "min_delta": 0.0
+      },
+      "amenity_Self check-in": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 27,
+        "mean_delta": 0.42375318278148844,
+        "min_delta": 0.0
+      },
+      "amenity_Patio or balcony": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 19,
+        "mean_delta": 0.3326381018490627,
+        "min_delta": 0.0
+      },
+      "amenity_Waterfront": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 500,
+        "mean_delta": 22.775074516566843,
+        "min_delta": 0.5328356713723679
+      },
+      "amenity_Hot water": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 18,
+        "mean_delta": 0.19430502576866132,
+        "min_delta": 0.0
+      },
+      "amenity_Dishwasher": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 495,
+        "mean_delta": 13.937651277415942,
+        "min_delta": 0.0
+      },
+      "amenity_Microwave": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 22,
+        "mean_delta": 0.34521543031452934,
+        "min_delta": 0.0
+      },
+      "amenity_Refrigerator": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 18,
+        "mean_delta": 0.26463005088250263,
+        "min_delta": 0.0
+      },
+      "amenity_Pets allowed": {
+        "tested": 500,
+        "decreases": 0,
+        "increases": 16,
+        "mean_delta": 0.20168258178676557,
+        "min_delta": 0.0
+      }
+    }
+  }
+}
