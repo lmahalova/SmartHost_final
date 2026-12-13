@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import accounts, alerts, monitoring, pricing, service
@@ -209,7 +210,9 @@ def form_options():
 
 @app.post("/api/v1/estimates", tags=["estimates"], openapi_extra=ESTIMATE_BODY_DOC)
 async def create_estimate(request: Request, user: User = Depends(current_user)):
-    result = service.estimate_price(user, await request.body())
+    body = await request.body()
+    # In a worker thread: the estimate may wait for Gemini (FR-05), which must not block other requests.
+    result = await run_in_threadpool(service.estimate_price, user, body)
     return JSONResponse(content=success_body("Price estimated successfully.", result))
 
 

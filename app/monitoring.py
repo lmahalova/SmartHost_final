@@ -20,7 +20,7 @@ Where the data comes from:
 * database.connect_db() reports SQLite errors;
 * accounts.login() reports failed logins;
 * service.py wraps every pricing.estimate() call in tracked_prediction();
-* the future LLM explanation must wrap each call in tracked_llm_call() (or call record_llm_result()).
+* ai_explanation.py reports every Gemini request with record_llm_result().
 
 Each alert is sent once per incident: a rule that stays above its threshold does not send again until it
 has gone back below it. On top of that, the cool-down in alerts.py (ALERT_COOLDOWN_SECONDS, 10 minutes)
@@ -346,9 +346,8 @@ def tracked_prediction():
 def tracked_llm_call():
     """Wrap one LLM request (FR-05):  with monitoring.tracked_llm_call(): text = explain(...)
 
-    Not used yet: the Claude API explanation is not built. A timeout or API error raised inside the block
-    counts as a failure. If the code catches the error itself (to show a fallback text), call
-    record_llm_result(False) instead.
+    A timeout or API error raised inside the block counts as a failure. If the code catches the error itself
+    (to show a fallback text), call record_llm_result(False) instead, as app/ai_explanation.py does.
     """
     return _tracked(lambda ok: record_llm_result(ok))
 
