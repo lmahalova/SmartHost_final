@@ -37,6 +37,9 @@ def isolated_db(tmp_path, monkeypatch):
     monkeypatch.setenv(
         'SMARTHOST_DB_PATH', str(tmp_path / 'app.db')
     )
+    # Tests start with an empty market table unless they insert listings themselves;
+    # tests/test_market_sample.py switches the built-in sample back on.
+    monkeypatch.setenv('SMARTHOST_MARKET_SAMPLE', 'off')
 
 
 @pytest.fixture

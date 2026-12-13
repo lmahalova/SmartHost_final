@@ -1,0 +1,5 @@
+# Currency-aware estimate display
+
+The Kaggle provider has not confirmed the currency of the target. Inside Airbnb uses local currencies, but the dataset lineage and processing are not confirmed. `currency` remains `UNVERIFIED`; `inferredCurrency` reports the expected geographical currency and `currencyVerified` is false. Values are not converted or rescaled. Display labels are explicitly estimates, not verified monetary amounts. Albany, Cambridge and Victoria remain unmapped because their location names are ambiguous. No exchange rates are used. Saved apartment prices keep their existing USD semantics and the apply/compare controls remain disabled. What-if deltas against saved estimates are suppressed when the city changes. Historical comparables are same-city records and share the same provisional display label. Unknown currencies continue to display units.
+
+No database migration, dependency installation, or retraining is needed for this patch. Verify the estimator and the apartment price dialog in the browser.

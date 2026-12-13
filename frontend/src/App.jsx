@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ROLE_LABELS, api, setUnauthorizedHandler } from "./api.js";
+import { api, setUnauthorizedHandler } from "./api.js";
 import ApartmentList from "./components/ApartmentList.jsx";
+import ApiDownBanner from "./components/ApiDownBanner.jsx";
 import AuthPage from "./components/AuthPage.jsx";
 import Estimator from "./components/Estimator.jsx";
+import SiteFooter from "./components/SiteFooter.jsx";
+import TopBar from "./components/TopBar.jsx";
 
 const TOKEN_KEY = "smarthost.token";
 
@@ -79,44 +82,13 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <a className="brand" href="#" onClick={(e) => { e.preventDefault(); setView("apartments"); }}>
-            <span className="logo" aria-hidden>
-              <svg viewBox="0 0 32 32"><path d="M8 17l8-7 8 7v8h-5v-5h-6v5H8z" fill="currentColor" /></svg>
-            </span>
-            SmartHost
-          </a>
-          {canManage && (
-            <nav className="tabs" aria-label="Main">
-              <button className={view === "apartments" ? "on" : ""} onClick={() => setView("apartments")}>
-                {user.role === "admin" ? "Apartments" : "My apartments"}
-              </button>
-              <button className={view === "estimator" ? "on" : ""} onClick={() => setView("estimator")}>Price estimator</button>
-            </nav>
-          )}
-          {user && (
-            <div className="account">
-              <span className="avatar" aria-hidden>{user.name.charAt(0).toUpperCase()}</span>
-              <span className="account-name">
-                <strong>{user.name}</strong>
-                <span className={"role-badge " + user.role}>{ROLE_LABELS[user.role] || user.role}</span>
-              </span>
-              <button className="btn ghost small" onClick={logOut}>Log out</button>
-            </div>
-          )}
-        </div>
-      </header>
+      <a className="skip-link" href="#main">Skip to content</a>
+      <TopBar user={user} view={view} onNavigate={setView} canManage={canManage} onLogout={logOut} />
 
-      <main className="container">
-        {apiDown && (
-          <div className="banner error">
-            The SmartHost API is not reachable. Start the backend with
-            <code>python -m uvicorn app.main:app --reload</code> and refresh this page.
-          </div>
-        )}
+      <main id="main" className="container">
+        {apiDown && <ApiDownBanner />}
         {checking && !user ? (
-          <div className="card result skeleton tall" aria-label="Loading" />
+          <div className="skeleton tall" aria-label="Loading" />
         ) : !user ? (
           <AuthPage onAuthenticated={loggedIn} notice={authNotice} />
         ) : view === "estimator" && canManage ? (
@@ -134,9 +106,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="footer">
-        SmartHost · CSCI 3509 Software Engineering · Demo data resets when the server restarts
-      </footer>
+      <SiteFooter />
 
       {toast && (
         <div key={toast.id} className={"toast " + toast.kind} role="status">{toast.message}</div>

@@ -1,3 +1,4 @@
+import { LayoutGrid, MapPin, Sparkles } from "lucide-react";
 import { AmenityPicker, Field, Stepper } from "./fields.jsx";
 
 // Listing features used by the price model. Names and allowed values follow the
@@ -91,21 +92,26 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
     if (!allowed.includes(values.propertyType)) onChange("propertyType", allowed[0]);
   }
 
+  const isBaku = ["baku", "bakı", "baki", "баку"].includes(values.city.trim().toLowerCase());
+  const cities = [...new Set([...(options?.cities || []), "Baku"])];
   const id = (name) => `${idPrefix}-${name}`;
 
   return (
     <>
-      <Field label="City" htmlFor={id("city")} error={errors.city}>
-        <input id={id("city")} list={id("city-list")} value={values.city} placeholder="London"
-          onChange={(e) => set("city")(e.target.value)} />
-        <datalist id={id("city-list")}>
-          {(options?.cities || []).map((c) => <option key={c} value={c} />)}
-        </datalist>
-      </Field>
-      {["baku", "bakı", "baki", "баку"].includes(values.city.trim().toLowerCase()) && (
-        <p className="muted">Baku: synthetic rental demo, entire apartments only. Bedrooms 0–5, beds 1–10, bathrooms 0.5–3, guests 1–12. Not validated against actual rents.</p>
-      )}
+      <fieldset className="group">
+        <legend><MapPin className="icon" aria-hidden />Location</legend>
+        <Field label="City" htmlFor={id("city")} error={errors.city}
+          hint={errors.city ? undefined : "Choose a city, for example London, Amsterdam or Baku."}>
+          <input id={id("city")} list={id("city-list")} value={values.city} placeholder="London"
+            onChange={(e) => set("city")(e.target.value)} />
+          <datalist id={id("city-list")}>
+            {cities.map((c) => <option key={c} value={c} />)}
+          </datalist>
+        </Field>
+      </fieldset>
 
+      <fieldset className="group">
+      <legend><LayoutGrid className="icon" aria-hidden />Space</legend>
       <div className="grid-2">
         <Field label="Room type" htmlFor={id("room")} error={errors.roomType}>
           <select id={id("room")} value={values.roomType} onChange={(e) => changeRoomType(e.target.value)}>
@@ -121,22 +127,25 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
 
       <div className="grid-2">
         <Field label="Accommodates (guests)" error={errors.accommodates}>
-          <Stepper label="guests" value={values.accommodates} min={1} max={16} onChange={set("accommodates")} />
+          <Stepper label="guests" value={values.accommodates} min={1} max={isBaku ? 12 : 16} onChange={set("accommodates")} />
         </Field>
         <Field label="Bedrooms" error={errors.bedrooms}>
-          <Stepper label="bedrooms" value={values.bedrooms} min={0} max={50} onChange={set("bedrooms")} />
+          <Stepper label="bedrooms" value={values.bedrooms} min={0} max={isBaku ? 5 : 50} onChange={set("bedrooms")} />
         </Field>
         <Field label="Beds" error={errors.beds}>
-          <Stepper label="beds" value={values.beds} min={0} max={121} onChange={set("beds")} />
+          <Stepper label="beds" value={values.beds} min={isBaku ? 1 : 0} max={isBaku ? 10 : 121} onChange={set("beds")} />
         </Field>
         <Field label="Bathrooms" error={errors.bathrooms}>
-          <Stepper label="bathrooms" value={values.bathrooms} min={0} max={50} step={0.5} onChange={set("bathrooms")} />
+          <Stepper label="bathrooms" value={values.bathrooms} min={isBaku ? 0.5 : 0} max={isBaku ? 3 : 50} step={0.5} onChange={set("bathrooms")} />
         </Field>
       </div>
+      </fieldset>
 
-      <Field label="Amenities" error={errors.amenities}>
+      <fieldset className="group">
+        <legend><Sparkles className="icon" aria-hidden />Amenities</legend>
+        {errors.amenities && <p className="field-error" role="alert">{errors.amenities}</p>}
         <AmenityPicker options={options?.amenities || []} value={values.amenities} onChange={set("amenities")} />
-      </Field>
+      </fieldset>
     </>
   );
 }

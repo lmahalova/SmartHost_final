@@ -20,13 +20,20 @@ dataset row, and the API response structure remains unchanged.
 import math
 from typing import Optional
 
-from .dataset_schema import AMENITIES, CITIES, PROPERTY_TYPES, PROPERTY_TYPES_BY_ROOM, ROOM_TYPES, to_dataset_row
+from .dataset_schema import (AMENITIES, CITIES, PROPERTY_TYPES, PROPERTY_TYPES_BY_ROOM, ROOM_TYPES,
+                             normalize_amenities, to_dataset_row)
 from .errors import ApiError
-from .market_data import market_candidates
+from .currency import inferred_currency
+from .market_data import MarketDataUnavailable, market_candidates
 from .validation import FEATURE_FIELDS, validate_features, validate_nightly_price
 
 CURRENCY = "UNVERIFIED"
 COMPARABLE_COUNT = 5
+# Without imported market listings there is no comparable spread to derive a range from,
+# so the model-only range is a fixed +/- share of the prediction (a heuristic, not a statistical interval).
+MODEL_ONLY_RANGE_SHARE = 0.20
+# Amenities that depend on the location or the building, so suggesting "add X" would make no sense.
+NOT_ADDABLE_AMENITIES = {"Waterfront", "Elevator"}
 
 # ------------------------------------------------------- model coefficients --
 UNKNOWN_CITY_BASE = 30.0
@@ -143,18 +150,33 @@ def _model_value(f: dict) -> float:
     return sum(v for _, _, v in _feature_values(f))
 
 
-def _distance(f: dict, listing: dict) -> float:
-    """Smaller is more similar. City and room type dominate."""
-    a, b = set(f.get("amenities", [])), set(listing["amenities"])
-    jaccard = len(a & b) / len(a | b) if a | b else 1.0
-    return ((0.0 if f["city"].lower() == listing["city"].lower() else 3.0)
-            + (0.0 if f["roomType"] == listing["roomType"] else 2.0)
-            + (0.0 if f["propertyType"] == listing["propertyType"] else 0.8)
-            + 0.3 * abs(f["accommodates"] - listing["accommodates"])
-            + 0.8 * abs(f["bedrooms"] - listing["bedrooms"])
-            + 0.2 * abs(f["beds"] - listing["beds"])
-            + 0.5 * abs(f["bathrooms"] - listing["bathrooms"])
-            + 1.0 * (1.0 - jaccard))
+# How much each attribute counts towards the "% match" of a similar listing (FR-04). City and room type
+# dominate, as a guest would compare them first.
+SIMILARITY_WEIGHTS = {"city": 3.0, "roomType": 2.0, "propertyType": 1.0, "accommodates": 1.0,
+                      "bedrooms": 1.5, "beds": 0.5, "bathrooms": 1.0, "amenities": 1.0}
+# A numeric difference of this size (or more) counts as no match at all for that attribute.
+SIMILARITY_SPAN = {"accommodates": 4, "bedrooms": 2, "beds": 3, "bathrooms": 2}
+
+
+def _similarity(f: dict, listing: dict) -> float:
+    """How similar a listing is to the entered apartment, from 0.0 (nothing alike) to 1.0 (identical).
+
+    A weighted average of per-attribute scores: 1 or 0 for city, room type and property type; for the
+    counts, 1 minus the difference relative to SIMILARITY_SPAN; for amenities, the overlap (Jaccard) of
+    the two amenity sets. Listings store raw amenity names (often 40+), so they are first mapped to the
+    same supported categories the form offers, otherwise almost no listing could ever match fully.
+    """
+    a = set(f.get("amenities", []))
+    b = set(normalize_amenities(list(listing["amenities"])))
+    scores = {
+        "city": float(f["city"].strip().lower() == listing["city"].strip().lower()),
+        "roomType": float(f["roomType"] == listing["roomType"]),
+        "propertyType": float(f["propertyType"] == listing["propertyType"]),
+        "amenities": len(a & b) / len(a | b) if a | b else 1.0,
+    }
+    for key, span in SIMILARITY_SPAN.items():
+        scores[key] = max(0.0, 1.0 - abs(f[key] - listing[key]) / span)
+    return sum(SIMILARITY_WEIGHTS[k] * s for k, s in scores.items()) / sum(SIMILARITY_WEIGHTS.values())
 
 
 def _money(x: float) -> float:
@@ -170,14 +192,20 @@ def estimate(features: dict) -> dict:
     multiplier = SEASONS[season]
     model_value = _model_value(features)
 
-    ranked = sorted(market_candidates(features["city"]), key=lambda l: (_distance(features, l), l["id"]))[:COMPARABLE_COUNT]
+    # The trained model only needs the features. Historical listings add context (similar listings and
+    # the price range); when they have not been imported, fall back to the model alone instead of failing.
+    try:
+        candidates = market_candidates(features["city"])
+        market_note = None
+    except MarketDataUnavailable as exc:
+        candidates, market_note = [], exc.message
+    scored = sorted(((_similarity(features, l), l) for l in candidates), key=lambda p: (-p[0], p[1]["id"]))
     weights, adjusted, comparables = [], [], []
-    for listing in ranked:
-        d = _distance(features, listing)
-        weights.append(1.0 / (1.0 + d))
+    for sim, listing in scored[:COMPARABLE_COUNT]:
+        weights.append(max(sim, 0.01))   # more similar listings count more towards the range
         adjusted.append(max(listing["nightlyPrice"] + model_value - _model_value(listing), 5.0))
         comparables.append({**listing, "amenities": list(listing["amenities"]),
-                            "similarity": round(100.0 / (1.0 + d / 4.0))})
+                            "similarity": round(100.0 * sim)})
 
     # The historical comparables still determine market coverage and provide context.
     # Price and feature contributions now come from the trained model.
@@ -186,15 +214,19 @@ def estimate(features: dict) -> dict:
     model_features = dict(features, city=canonical)
     kind = "extended" if features.get("hostIsSuperhost") or features.get("numberOfReviews", 0) else "core"
     owned = set(features.get("amenities", []))
-    missing = [a for a in AMENITIES if a not in owned]
+    # FR-07 suggestions: only amenities a host can actually add (not the location or the building).
+    missing = [a for a in AMENITIES if a not in owned and a not in NOT_ADDABLE_AMENITIES]
     raw, contributions, base, changes = explain_price(model_features, kind, missing)
     market_value = max(1.0, raw)
     price = market_value * multiplier
     # Retain the existing indicative comparable-spread range, not a statistical interval.
-    total_w = sum(weights)
-    comparable_mean = sum(w * p for w, p in zip(weights, adjusted)) / total_w
-    variance = sum(w * (p - comparable_mean) ** 2 for w, p in zip(weights, adjusted)) / total_w
-    half_width = min(max(0.10 * price, math.sqrt(variance) * multiplier), 0.35 * price)
+    if comparables:
+        total_w = sum(weights)
+        comparable_mean = sum(w * p for w, p in zip(weights, adjusted)) / total_w
+        variance = sum(w * (p - comparable_mean) ** 2 for w, p in zip(weights, adjusted)) / total_w
+        half_width = min(max(0.10 * price, math.sqrt(variance) * multiplier), 0.35 * price)
+    else:
+        half_width = MODEL_ONLY_RANGE_SHARE * price
     price_range = {"min": _money(price - half_width), "max": _money(price + half_width)}
 
     labels = {"city": "Location", "property_type": "Property type", "room_type": "Room type",
@@ -217,7 +249,9 @@ def estimate(features: dict) -> dict:
 
     city_known = _canonical_city(features["city"]) is not None
     same_city = sum(1 for c in comparables if c["city"].lower() == features["city"].lower())
-    if not city_known or comparables[0]["similarity"] < 50:
+    if not comparables:
+        confidence = "medium"  # model prediction only: no similar listings to back it up
+    elif not city_known or comparables[0]["similarity"] < 50:
         confidence = "low"
     elif same_city >= 3 and comparables[0]["similarity"] >= 70:
         confidence = "high"
@@ -228,11 +262,15 @@ def estimate(features: dict) -> dict:
     return {
         "estimatedPrice": _money(price),
         "currency": CURRENCY,
+        "inferredCurrency": inferred_currency(features["city"]),
+        "currencyVerified": False,
         "priceRange": price_range,
         "season": season,
         "confidence": confidence,
         "factors": factors,
         "comparables": comparables,
+        "marketDataAvailable": market_note is None,
+        "marketDataNote": market_note,
         "suggestions": suggestions,
         "summary": _summary(features, price, factors, len(comparables), city_known),
         "model": {"name": metadata()["version"] + "-" + kind,
@@ -264,7 +302,9 @@ def _summary(features: dict, price: float, factors: list, n_comps: int, city_kno
     down = [f["label"] for f in drivers if f["impact"] < 0][:1]
     text = (f"{features['propertyType']} ({features['roomType']}) in {features['city']} for "
             f"{_plural(features['accommodates'], 'guest')}: estimated at about {round(price)} dataset price units per night, "
-            f"using a trained LightGBM model, with {n_comps} historical comparable listings for context.")
+            f"using a trained LightGBM model"
+            + (f", with {n_comps} historical comparable listings for context." if n_comps
+               else ". No historical listings are imported, so the range is a simple ±20% around the prediction."))
     if up:
         text += " The price is pushed up mostly by: " + ", ".join(up) + "."
     if down:

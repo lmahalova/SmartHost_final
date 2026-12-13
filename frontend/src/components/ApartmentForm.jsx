@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { FileText, Tag } from "lucide-react";
+import { useRef, useState } from "react";
 import { ApiError, api } from "../api.js";
 import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment, validateFeatures } from "./FeatureFields.jsx";
 import { Field } from "./fields.jsx";
+import Modal from "./ui/Modal.jsx";
 
 const EMPTY = { title: "", description: "", nightlyPrice: "", ...FEATURE_DEFAULTS };
 
@@ -36,13 +38,6 @@ export default function ApartmentForm({ token, options, apartment, onClose, onSa
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const firstInput = useRef(null);
-
-  useEffect(() => {
-    firstInput.current?.focus();
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const change = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -86,47 +81,46 @@ export default function ApartmentForm({ token, options, apartment, onClose, onSa
     }
   }
 
+  const footer = (
+    <>
+      <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+      <button type="submit" className="btn primary" disabled={saving}>
+        {saving ? "Saving…" : editing ? "Save changes" : "Add apartment"}
+      </button>
+    </>
+  );
+
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" onSubmit={submit} noValidate aria-labelledby="apt-form-title">
-        <header className="modal-head">
-          <h2 id="apt-form-title">{editing ? "Edit apartment" : "Add a new apartment"}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">×</button>
-        </header>
+    <Modal title={editing ? "Edit apartment" : "Add an apartment"} titleId="apt-form-title" onClose={onClose}
+      onSubmit={submit} footer={footer} initialFocus={firstInput}>
+      {formError && <div className="banner error" role="alert">{formError}</div>}
 
-        <div className="modal-body">
-          {formError && <div className="banner error">{formError}</div>}
+      <fieldset className="group">
+        <legend><FileText className="icon" aria-hidden />About the listing</legend>
+        <Field label="Title" htmlFor="f-title" error={errors.title}>
+          <input id="f-title" ref={firstInput} value={form.title} onChange={onInput("title")}
+            placeholder="e.g. Sunny flat near Vondelpark" maxLength={100} />
+        </Field>
+        <Field label="Description (optional)" htmlFor="f-desc" error={errors.description}
+          hint={`${form.description.length}/500 characters`}>
+          <textarea id="f-desc" rows={3} value={form.description} onChange={onInput("description")}
+            placeholder="What makes your place special?" />
+        </Field>
+      </fieldset>
 
-          <Field label="Title" htmlFor="f-title" error={errors.title}>
-            <input id="f-title" ref={firstInput} value={form.title} onChange={onInput("title")}
-              placeholder="e.g. Sunny flat near Fountain Square" maxLength={100} />
-          </Field>
+      <FeatureFields idPrefix="f" values={form} onChange={change} errors={errors} options={options} />
 
-          <FeatureFields idPrefix="f" values={form} onChange={change} errors={errors} options={options} />
-
-          <Field label="Current nightly price (USD)" htmlFor="f-price" error={errors.nightlyPrice}
-            hint="Optional — leave empty if you have not set a price yet.">
-            <div className="input-prefix">
-              <span>$</span>
-              <input id="f-price" type="number" min="1" max="10000" step="1" value={form.nightlyPrice}
-                onChange={onInput("nightlyPrice")} placeholder="65" />
-            </div>
-          </Field>
-
-          <Field label="Description" htmlFor="f-desc" error={errors.description}
-            hint={`${form.description.length}/500 characters`}>
-            <textarea id="f-desc" rows={3} value={form.description} onChange={onInput("description")}
-              placeholder="What makes your place special?" />
-          </Field>
-        </div>
-
-        <footer className="modal-foot">
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={saving}>
-            {saving ? "Saving…" : editing ? "Save changes" : "Add apartment"}
-          </button>
-        </footer>
-      </form>
-    </div>
+      <fieldset className="group">
+        <legend><Tag className="icon" aria-hidden />Price</legend>
+        <Field label="Current nightly price (USD)" htmlFor="f-price" error={errors.nightlyPrice}
+          hint="Optional: leave empty if you have not set a price yet.">
+          <div className="input-prefix">
+            <span>$</span>
+            <input id="f-price" type="number" min="1" max="10000" step="1" value={form.nightlyPrice}
+              onChange={onInput("nightlyPrice")} placeholder="65" />
+          </div>
+        </Field>
+      </fieldset>
+    </Modal>
   );
 }

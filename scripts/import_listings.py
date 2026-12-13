@@ -94,6 +94,8 @@ def import_listings(csv_path=TRAIN_CSV, manifest_path=MANIFEST, db_path=None):
         count = conn.execute('SELECT COUNT(*) FROM market_listings').fetchone()[0]
         if count != len(train_ids):
             raise ValueError('Unexpected imported row count')
+        # The full import replaces the built-in sample (app/market_sample.py) that a fresh clone starts with.
+        conn.execute("INSERT OR REPLACE INTO app_metadata VALUES ('market_source', 'full-import')")
     return count
 
 

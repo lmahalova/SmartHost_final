@@ -20,7 +20,7 @@ error says how many there were, so a crash loop does not flood the chat.
 The monitoring rules in app/monitoring.py (error rate, slow estimates, database, failed logins, ...) send
 their messages through the same alerter, with the same cool-down: see Alerter.prepare_message().
 
-Setup: README, section "Telegram Error Alerts". Check it with:  python -m app.alerts --test
+Setup: README, section "Monitoring and Alerts". Check it with:  python -m app.alerts --test
 """
 import argparse
 import json

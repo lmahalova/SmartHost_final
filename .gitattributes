@@ -1,0 +1,6 @@
+# Trained LightGBM models are plain-text files that LightGBM parses strictly.
+# Git on Windows (core.autocrlf=true) would convert their LF line endings to CRLF on checkout,
+# which makes LightGBM fail with "Model format error" and crash the backend.
+# Never convert them: every clone gets the exact bytes that were trained.
+models/*.txt -text
+models/*.json -text

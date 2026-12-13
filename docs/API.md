@@ -69,8 +69,8 @@ Error:
 | `NOT_FOUND` | 404 | Unknown id, apartment owned by someone else (hosts), or unknown route |
 | `METHOD_NOT_ALLOWED` | 405 | e.g. `PATCH /apartments/{id}`, `DELETE /apartments` (response has `Allow` header) |
 | `CONFLICT` | 409 | Same owner already has an apartment with this title (case-insensitive); registering an email that already has an account |
-| `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only). The response has an `X-Request-ID` header; the same ID appears in the developers' Telegram alert (README, section 15) |
-| `SERVICE_UNAVAILABLE` | 503 | `GET /health` only: the database did not answer the health check (README, section 16) |
+| `INTERNAL_ERROR` | 500 | Unexpected failure (generic message only). The response has an `X-Request-ID` header; the same ID appears in the developers' Telegram alert (README, section 10) |
+| `SERVICE_UNAVAILABLE` | 503 | `GET /health` only: the database did not answer the health check (README, section 10) |
 
 **Order of checks:** 401 → 404 (id/ownership) → 400 (body) → 409.
 
@@ -184,7 +184,7 @@ curl "http://127.0.0.1:8000/api/v1/apartments?perPage=1" -H "Authorization: Bear
   "success": true,
   "message": "Apartments retrieved successfully.",
   "data": [
-    { "id": "apt_101", "ownerId": "user-a", "title": "Sunny flat near Fountain Square", "city": "Baku",
+    { "id": "apt_101", "ownerId": "user-a", "title": "Sunny flat near Vondelpark", "city": "Amsterdam",
       "propertyType": "Entire rental unit", "roomType": "Entire home/apt", "accommodates": 4,
       "bedrooms": 2, "beds": 2, "bathrooms": 1.0, "amenities": ["Wifi", "Kitchen", "Air conditioning"],
       "hostIsSuperhost": true, "numberOfReviews": 42, "reviewScoresRating": 4.8, "latitude": null, "longitude": null,
@@ -293,55 +293,62 @@ price estimator and the live **what-if analysis** (each change in the form sends
 
 | Field | Meaning |
 |---|---|
-| `estimatedPrice`, `currency` | Fair nightly price (rounded, USD) |
-| `priceRange` | `{min, max}`, the fair price range |
-| `confidence` | `high` / `medium` / `low` (`low` = no market data for this city) |
-| `factors[]` | `{feature, label, impact}`, how much each feature adds (+) or removes (−), in USD |
-| `comparables[]` | the 5 most similar market listings with a `similarity` score (0–100) |
-| `suggestions[]` | up to 3 missing amenities with the biggest `estimatedIncrease` |
-| `summary` | plain-language explanation (placeholder until the LLM explanation is added) |
-| `currentPrice`, `priceStatus` | the sent `nightlyPrice` and `underpriced` / `fair` / `overpriced` (or `null`) |
-| `model` | name of the estimator in use (`baseline-comparables-v2`) |
+| `estimatedPrice` | Predicted nightly price from the trained LightGBM model, in **dataset price units** (rounded) |
+| `currency`, `inferredCurrency`, `currencyVerified` | `"UNVERIFIED"`, the city's likely local currency (e.g. `GBP` for London, or `null`), and `false`. Values are never converted (see `docs/CURRENCY_DISPLAY.md`) |
+| `priceRange` | `{min, max}`: an indicative range. With imported listings it comes from how much the comparables disagree (±10% to ±35%); without them it is ±20% of the prediction |
+| `confidence` | `high` / `medium` / `low`, from how similar the comparables are; `medium` when only the model is available |
+| `factors[]` | `{feature, label, impact}`: the model's contribution of each feature (TreeSHAP), starting with the `modelBase` baseline. Contributions, not causal effects |
+| `comparables[]` | up to 5 most similar historical Kaggle listings in the same city, with a `similarity` score (0–100: weighted share of matching city, room type, property type, guests, bedrooms, beds, bathrooms and amenities; 100 = identical), most similar first; empty when no listings are imported |
+| `marketDataAvailable`, `marketDataNote` | `false` plus the reason (e.g. "Market database is empty. Run the dataset import.") when the estimate had no historical listings to use |
+| `suggestions[]` | FR-07: up to 3 amenities the host does not have yet, with the model's predicted `estimatedIncrease` if that one amenity were added (what-if prediction, not a guarantee). Location- or building-bound amenities (`Waterfront`, `Elevator`) are never suggested |
+| `summary` | plain-language summary of the model contributions (not an LLM response yet) |
+| `currentPrice`, `priceStatus` | the sent `nightlyPrice`; `priceStatus` is `null` because comparing a USD price with unverified dataset units is disabled |
+| `model` | `{name, note}`, e.g. `smarthost-lgbm-v2-core` (or `-extended` when Superhost / reviews are given) |
 | `input` | the features that were used (API field names) |
-| `modelInput` | the same features keyed by **dataset column name** (`property_type`, `room_type`, `host_is_superhost` as `"t"`/`"f"`, …). This is the row the trained model will receive. |
+| `modelInput` | the same features keyed by **dataset column name** (`property_type`, `room_type`, `host_is_superhost` as `"t"`/`"f"`, …) |
 
-- **Errors:** `401 UNAUTHORIZED`; `403 FORBIDDEN` (`user` account); `400 INVALID_JSON`; `400 VALIDATION_ERROR` (with `details`).
+- **Errors:** `401 UNAUTHORIZED`; `403 FORBIDDEN` (`user` account); `400 INVALID_JSON`; `400 VALIDATION_ERROR` (with
+  `details`, including a `city` that is not one of the dataset's locations).
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/estimates \
   -H "Authorization: Bearer user-a-token" -H "Content-Type: application/json" \
-  -d '{"city":"Baku","propertyType":"Entire rental unit","roomType":"Entire home/apt","accommodates":4,"bedrooms":2,"beds":2,"bathrooms":1,"amenities":["Wifi","Kitchen"],"nightlyPrice":65}'
+  -d '{"city":"London","propertyType":"Entire rental unit","roomType":"Entire home/apt","accommodates":4,"bedrooms":2,"beds":2,"bathrooms":1,"amenities":["Wifi","Kitchen"]}'
 ```
+Response on a fresh clone (built-in market sample, no import; values shortened with `…`):
 ```json
 {
   "success": true,
   "message": "Price estimated successfully.",
   "data": {
-    "estimatedPrice": 74.0, "currency": "USD", "priceRange": { "min": 67.0, "max": 82.0 },
-    "season": "mid", "confidence": "high",
-    "factors": [ { "feature": "city", "label": "Location (Baku)", "impact": 40.0 },
-                 { "feature": "bedrooms", "label": "2 bedrooms", "impact": 24.0 }, "…" ],
-    "comparables": [ { "id": "mkt_013", "title": "Bright apartment in Baku", "nightlyPrice": 127.0, "similarity": 72, "…": "…" } ],
-    "suggestions": [ { "amenity": "Pool", "label": "Pool", "estimatedIncrease": 22.0 }, "…" ],
-    "summary": "Entire rental unit (Entire home/apt) in Baku for 4 guests: estimated at about $74 per night, …",
-    "currentPrice": 65.0, "priceStatus": "underpriced",
-    "model": { "name": "baseline-comparables-v2", "note": "…" },
-    "input": { "city": "Baku", "propertyType": "Entire rental unit", "roomType": "Entire home/apt", "…": "…" },
-    "modelInput": { "city": "Baku", "property_type": "Entire rental unit", "room_type": "Entire home/apt",
-                    "accommodates": 4, "bedrooms": 2, "beds": 2, "bathrooms": 1.0, "amenities": ["Wifi", "Kitchen"],
-                    "host_is_superhost": "f", "number_of_reviews": 0, "review_scores_rating": null,
-                    "latitude": null, "longitude": null }
+    "estimatedPrice": 194.0, "currency": "UNVERIFIED", "inferredCurrency": "GBP", "currencyVerified": false,
+    "priceRange": { "min": 168.0, "max": 220.0 }, "season": "mid", "confidence": "high",
+    "factors": [ { "feature": "modelBase", "label": "Model baseline", "impact": 207.2 },
+                 { "feature": "city", "label": "Location", "impact": 5.54 }, "…" ],
+    "comparables": [ { "id": "mkt_…", "title": "Cosy and Spacious Home", "city": "London", "nightlyPrice": 210.0,
+                       "similarity": 85, "…": "…" }, "…" ],
+    "marketDataAvailable": true, "marketDataNote": null,
+    "suggestions": [ { "amenity": "Air conditioning", "label": "Air conditioning", "estimatedIncrease": 71.0 },
+                     { "amenity": "Dryer", "label": "Dryer", "estimatedIncrease": 57.0 }, "…" ],
+    "summary": "Entire rental unit (Entire home/apt) in London for 4 guests: estimated at about 194 dataset price units per night, using a trained LightGBM model. …",
+    "currentPrice": null, "priceStatus": null,
+    "model": { "name": "smarthost-lgbm-v2-core", "note": "Trained LightGBM on historical Kaggle prices; …" },
+    "input": { "city": "London", "…": "…" },
+    "modelInput": { "city": "London", "property_type": "Entire rental unit", "room_type": "Entire home/apt", "…": "…" }
   }
 }
 ```
+`comparables` come from the built-in sample of Kaggle training listings (`data/sample/market_sample.csv.gz`, loaded
+automatically into an empty market table), or from all training listings after the optional full import
+(`python -m scripts.split_dataset`, then `python -m scripts.import_listings`). If no market listings exist at all
+(for example the sample is switched off with `SMARTHOST_MARKET_SAMPLE=off`), the estimate still works from the
+model: `comparables` is `[]`, `marketDataAvailable` is `false` with the reason in `marketDataNote`, the range is
+±20% of the prediction and `confidence` is `medium`.
 
-**How the baseline estimator works** (`app/pricing.py`). This stands in until the ML model trained on the Kaggle
-dataset is ready. An additive model gives each feature (location, room type, property type, bedrooms, bathrooms, guests, beds,
-amenities, Superhost, review rating) a value, and those values are the `factors`. The 5 most
-similar reference listings (`app/market_data.py`) are selected. Each one's price is adjusted for its feature
-differences from the requested apartment, and the adjusted prices are averaged, weighted by similarity. Finally a
-season multiplier is applied (low ×0.85, high ×1.2). The range width comes from how much the comparables disagree,
-between ±10% and ±35%.
+**How the estimate is made** (`app/pricing.py`, models in `models/`, see `docs/ML_INTEGRATION.md`). The trained
+LightGBM model predicts the price from the features alone; `factors` are its TreeSHAP contributions, and
+`suggestions` re-run the model with each missing amenity added. The historical Kaggle listings in SQLite are only
+context: similar listings and the range.
 
 ### 4.8 `GET /api/v1/apartments/{id}/estimate` — estimate a saved apartment
 - **Headers:** `Authorization: Bearer <token>`. **Path:** `id`. **Query:** optional `season` (`low` | `mid` | `high`).
@@ -363,7 +370,7 @@ curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "
 
 ### 4.10 `GET /api/v1/health` — health check (monitoring)
 - **Auth:** none. Used by the watchdog (`python -m scripts.watchdog`), which alerts the team on Telegram when the
-  backend is down (README, section 16). It can also be used by a hosting platform's health check.
+  backend is down (README, section 10). It can also be used by a hosting platform's health check.
 - Checks that the API answers and that the database answers a test query (`SELECT 1`).
 - **`200`** when both work:
   ```json
@@ -397,7 +404,7 @@ curl http://127.0.0.1:8000/api/v1/health
 | 401 | `POST /auth/login` with a wrong password |
 | 404 | `GET /apartments/apt_999`; user A → `GET /apartments/apt_201` |
 | 405 | `PATCH /apartments/apt_101`; `DELETE /apartments` |
-| 409 | `POST` a title user A already has ("Cosy studio by the Boulevard") |
+| 409 | `POST` a title user A already has ("Cosy studio by the Thames") |
 | 200 | `POST /estimates` with valid features; `GET /apartments/apt_101/estimate` as user A |
 | 400 | `POST /estimates` with `{"season":"winter"}`; `GET /apartments/apt_101/estimate?foo=1` |
 | 404 | user A → `GET /apartments/apt_201/estimate` |
@@ -408,11 +415,15 @@ curl http://127.0.0.1:8000/api/v1/health
 
 | id | owner | title | city |
 |---|---|---|---|
-| `apt_101` | user-a | Sunny flat near Fountain Square | Baku |
-| `apt_102` | user-a | Cosy studio by the Boulevard | Baku |
-| `apt_103` | user-a | Mountain loft in Gabala | Gabala |
-| `apt_201` | user-b | Family house in Sheki | Sheki |
-| `apt_202` | user-b | Modern apartment in Ganja | Ganja |
-| `apt_301` | admin | Demo listing owned by admin | Baku |
+| `apt_101` | user-a | Sunny flat near Vondelpark | Amsterdam |
+| `apt_102` | user-a | Cosy studio by the Thames | London |
+| `apt_103` | user-a | Loft in the Gothic Quarter | Barcelona |
+| `apt_201` | user-b | Family house in Lisbon | Lisbon |
+| `apt_202` | user-b | Modern apartment in Berlin Mitte | Berlin |
+| `apt_301` | admin | Demo listing owned by admin | Paris |
+
+All demo apartments are in Kaggle dataset cities, so their estimates work. Databases created before this change
+(demo apartments in Baku, Gabala, Sheki and Ganja) are updated automatically at startup; demo apartments that
+a user has already edited are left unchanged.
 
 `apt_999` does not exist — use it to demonstrate `404`. New ids start at `apt_1001`.

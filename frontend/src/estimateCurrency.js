@@ -109,9 +109,12 @@ const CITY_CURRENCIES = {
 
 export function formatEstimatedPrice(value, result, city = null) {
   if (value == null) return "—";
-  const location = city ?? result.modelInput?.city ?? "";
-  const currency = result.currency && result.currency !== "UNVERIFIED"
-    ? result.currency : CITY_CURRENCIES[String(location).trim().toLowerCase()];
-  if (!currency) return `${Math.round(value).toLocaleString("en-US")} units`;
+  const location = city ?? result.modelInput?.city ?? result.input?.city ?? "";
+  const currency = result.currency;
+  const number = Math.round(value).toLocaleString("en-US");
+  if (!currency || currency === "UNVERIFIED") {
+    const inferred = result.inferredCurrency || CITY_CURRENCIES[String(location).trim().toLowerCase()];
+    return inferred ? `${number} ${inferred} (est.)` : `${number} units`;
+  }
   return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
 }

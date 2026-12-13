@@ -70,7 +70,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/apartments?city=Baku&perPage=1&page=1",
+              "raw": "{{baseUrl}}/api/v1/apartments?city=Amsterdam&perPage=1&page=1",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -82,7 +82,7 @@
               "query": [
                 {
                   "key": "city",
-                  "value": "Baku"
+                  "value": "Amsterdam"
                 },
                 {
                   "key": "perPage",
@@ -717,7 +717,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Cosy studio by the Boulevard\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 0,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Patio or balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
+              "raw": "{\n  \"title\": \"Cosy studio by the Thames\",\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 0,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Patio or balcony\"\n  ],\n  \"nightlyPrice\": 52.5\n}"
             }
           }
         },
@@ -873,7 +873,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
+              "raw": "{\n  \"city\": \"London\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -909,7 +909,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 3,\n  \"beds\": 3,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\",\n    \"Pool\"\n  ],\n  \"nightlyPrice\": 65,\n  \"season\": \"high\"\n}",
+              "raw": "{\n  \"city\": \"London\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 3,\n  \"beds\": 3,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\",\n    \"Pool\"\n  ],\n  \"nightlyPrice\": 65,\n  \"season\": \"high\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -941,7 +941,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
+              "raw": "{\n  \"city\": \"London\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 4,\n  \"bedrooms\": 2,\n  \"beds\": 2,\n  \"bathrooms\": 1,\n  \"amenities\": [\n    \"Wifi\",\n    \"Kitchen\"\n  ],\n  \"nightlyPrice\": 65\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -977,7 +977,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"castle\",\n  \"roomType\": \"Whole flat\",\n  \"accommodates\": 0,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"season\": \"winter\"\n}",
+              "raw": "{\n  \"city\": \"London\",\n  \"propertyType\": \"castle\",\n  \"roomType\": \"Whole flat\",\n  \"accommodates\": 0,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1,\n  \"season\": \"winter\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1501,7 +1501,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"city\": \"Baku\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1\n}",
+              "raw": "{\n  \"city\": \"London\",\n  \"propertyType\": \"Entire rental unit\",\n  \"roomType\": \"Entire home/apt\",\n  \"accommodates\": 2,\n  \"bedrooms\": 1,\n  \"beds\": 1,\n  \"bathrooms\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"

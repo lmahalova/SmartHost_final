@@ -1,16 +1,13 @@
+import { CircleAlert, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apartmentPayload, api } from "../api.js";
 import EstimateResult from "./EstimateResult.jsx";
 import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment, validateFeatures } from "./FeatureFields.jsx";
-import { Field } from "./fields.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
-const DEFAULTS = {
-  ...FEATURE_DEFAULTS, city: "London", amenities: ["Wifi", "Kitchen"], nightlyPrice: "",
-};
+const DEFAULTS = { ...FEATURE_DEFAULTS, city: "London", amenities: ["Wifi", "Kitchen"] };
 
-const fromApartment = (apt) => ({
-  ...featuresFromApartment(apt), nightlyPrice: apt.nightlyPrice ?? "",
-});
+const fromApartment = (apt) => featuresFromApartment(apt);
 
 const DEBOUNCE_MS = 350;
 
@@ -55,10 +52,7 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const data = await api.estimate(user.token, {
-          ...featurePayload(features),
-          nightlyPrice: features.nightlyPrice === "" ? null : Number(features.nightlyPrice),
-        });
+        const data = await api.estimate(user.token, featurePayload(features));
         if (id !== requestId.current) return; // a newer request is on its way
         setResult(data);
         setError(null);
@@ -74,7 +68,8 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
   }, [features, user.token]);
 
   const change = (key, value) => setFeatures((f) => ({ ...f, [key]: value }));
-  const set = (key) => (value) => change(key, value);
+  // "Try it" on a suggestion adds that amenity to the form, so the what-if estimate updates.
+  const tryAmenity = (a) => setFeatures((f) => (f.amenities.includes(a) ? f : { ...f, amenities: [...f.amenities, a] }));
   const changed = apartment && JSON.stringify(features) !== JSON.stringify(fromApartment(apartment));
 
   async function applyPrice() {
@@ -94,48 +89,47 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
   const fieldErr = error?.fields || {};
 
   return (
-    <section>
-      <div className="section-head">
+    <section aria-labelledby="estimator-title">
+      <div className="page-head">
         <div>
-          <h1>Price estimator</h1>
-          <p className="muted">Describe the apartment and change any detail to see how the fair price reacts.</p>
+          <h1 id="estimator-title">Price estimator</h1>
+          <p>Describe the apartment. Every change updates the fair price, so you can try ideas before you list.</p>
         </div>
       </div>
 
       {apartment && (
-        <div className="banner info">
-          <span>Analysing <strong>{apartment.title}</strong>{changed && " — what-if changes are not saved"}</span>
-          <span className="banner-actions">
-            {changed && <button className="btn ghost small" onClick={() => setFeatures(fromApartment(apartment))}>Reset to saved</button>}
-            <button className="btn ghost small" onClick={onClearApartment}>New estimate</button>
+        <div className="context-bar">
+          <span>Estimating <strong>{apartment.title}</strong>{changed && " · what-if changes are not saved"}</span>
+          <span className="actions">
+            {changed && (
+              <button type="button" className="btn ghost small" onClick={() => setFeatures(fromApartment(apartment))}>
+                <RotateCcw className="icon" aria-hidden /> Reset to saved
+              </button>
+            )}
+            <button type="button" className="btn small" onClick={onClearApartment}>New estimate</button>
           </span>
         </div>
       )}
 
       <div className="estimator">
-        <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate>
+        <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate aria-label="Apartment details">
           <FeatureFields idPrefix="e" values={features} onChange={change} errors={fieldErr} options={options} />
-          <Field label="Your current price (optional)" htmlFor="e-price" error={fieldErr.nightlyPrice}
-            hint="USD comparison is unavailable until the dataset currency is verified.">
-            <div className="input-prefix">
-              <span>$</span>
-              <input id="e-price" type="number" min="1" max="10000" value={features.nightlyPrice}
-                onChange={(e) => set("nightlyPrice")(e.target.value)} placeholder="—" />
-            </div>
-          </Field>
         </form>
 
         <div className="estimator-result">
-          {error && !result && <div className="card empty"><p>{error.message}</p></div>}
-          {error && result && <div className="banner error">{error.message}</div>}
-          {!result && !error && <div className="card result skeleton tall" aria-label="Loading estimate" />}
+          {error && !result && (
+            <EmptyState icon={CircleAlert} role="alert" title="No estimate yet" text={error.message} />
+          )}
+          {error && result && <div className="banner error" role="alert">{error.message}</div>}
+          {!result && !error && <div className="skeleton tall" aria-label="Loading estimate" />}
           {result && (
             <EstimateResult
               result={result}
-              baseline={apartment ? baseline : null}
+              baseline={apartment && features.city === apartment.city ? baseline : null}
               loading={loading}
               onApply={apartment && !changed ? applyPrice : null}
               applying={applying}
+              onTryAmenity={tryAmenity}
             />
           )}
         </div>
