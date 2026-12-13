@@ -301,7 +301,8 @@ price estimator and the live **what-if analysis** (each change in the form sends
 | `comparables[]` | up to 5 most similar historical Kaggle listings in the same city, with a `similarity` score (0–100: weighted share of matching city, room type, property type, guests, bedrooms, beds, bathrooms and amenities; 100 = identical), most similar first; empty when no listings are imported |
 | `marketDataAvailable`, `marketDataNote` | `false` plus the reason (e.g. "Market database is empty. Run the dataset import.") when the estimate had no historical listings to use |
 | `suggestions[]` | FR-07: up to 3 amenities the host does not have yet, with the model's predicted `estimatedIncrease` if that one amenity were added (what-if prediction, not a guarantee). Location- or building-bound amenities (`Waterfront`, `Elevator`) are never suggested |
-| `summary` | plain-language summary of the model contributions (not an LLM response yet) |
+| `summary` | plain-language summary of the model contributions: written by Google Gemini (FR-05) when `GEMINI_API_KEY` is set, otherwise a template |
+| `summarySource` | `ai` (Gemini wrote `summary`) or `template` (no key, the per-minute limit was reached, or Gemini failed) |
 | `currentPrice`, `priceStatus` | the sent `nightlyPrice`; `priceStatus` is `null` because comparing a USD price with unverified dataset units is disabled |
 | `model` | `{name, note}`, e.g. `smarthost-lgbm-v2-core` (or `-extended` when Superhost / reviews are given) |
 | `input` | the features that were used (API field names) |

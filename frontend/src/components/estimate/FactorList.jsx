@@ -16,6 +16,9 @@ export default function FactorList({ result, formatPrice }) {
     <section className="section" aria-labelledby="why-title">
       <h3 id="why-title">Why this price?</h3>
       <p className="summary">{result.summary}</p>
+      {result.summarySource === "ai" && (
+        <p className="muted small">Written by Gemini from the model's numbers. The price itself comes from the model.</p>
+      )}
       {base && <p className="muted small">Starting point for any listing: {formatPrice(base.impact)}. Each detail moves it:</p>}
       <ul className="factors">
         {visible.map((f) => (

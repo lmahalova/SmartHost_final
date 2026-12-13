@@ -1,9 +1,9 @@
 
-"""Shared test setup for SQLite, Telegram alerts and monitoring."""
+"""Shared test setup for SQLite, Telegram alerts, monitoring and the AI explanation."""
 
 import pytest
 
-from app import alerts, monitoring
+from app import ai_explanation, alerts, monitoring
 from app.database import initialize_database, connect_db, initialize_application
 
 
@@ -16,6 +16,14 @@ def no_real_telegram(monkeypatch):
             alerts.AlertSettings(bot_token=None, chat_id=None)
         )
     )
+
+
+@pytest.fixture(autouse=True)
+def no_real_gemini():
+    """Tests never call Gemini, even if GEMINI_API_KEY is set: the AI explanation is off unless a test turns it on."""
+    ai_explanation.configure(ai_explanation.Explainer(ai_explanation.AISettings()))
+    yield
+    ai_explanation.configure(None)
 
 
 @pytest.fixture(autouse=True)

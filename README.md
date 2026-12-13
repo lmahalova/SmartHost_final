@@ -21,7 +21,7 @@ price with its fair price; administrators manage everything.
 | FR-02 | Apartment form with validation on the client and the server; CRUD with filters and pagination |
 | FR-03 | Nightly price estimate from the trained LightGBM model, with a price range and confidence |
 | FR-04 | The 5 most similar real listings in the same city, each with a 0–100% match score |
-| FR-05 | "Why this price?": a plain-language summary and the factors that raise or lower the price. The LLM-written explanation is not built yet |
+| FR-05 | "Why this price?": the factors that raise or lower the price, and a short explanation written by Google Gemini from the model's numbers (a template summary when no Gemini key is set) |
 | FR-06 | What-if analysis: every change in the estimator updates the price |
 | FR-07 | "How to earn more": the amenities that would raise the price most |
 | FR-08 | Documented REST API: Swagger UI at `/docs`, `docs/API.md`, Postman collection |
@@ -45,7 +45,7 @@ Postman · Telegram Bot API.
 
 ```text
 SmartHost_final/
-├── app/            # FastAPI backend: routes, auth, validation, SQLite storage, pricing, monitoring, alerts
+├── app/            # FastAPI backend: routes, auth, validation, SQLite storage, pricing, AI explanation, monitoring, alerts
 ├── ml/             # model training and prediction
 ├── models/         # trained LightGBM models
 ├── data/sample/    # built-in sample of Kaggle listings
@@ -55,7 +55,7 @@ SmartHost_final/
 ├── docs/           # API reference, diagrams, software engineering notes
 ├── postman/        # Postman collection
 ├── .github/        # CI workflow
-├── .env.example    # Telegram and monitoring settings
+├── .env.example    # Gemini, Telegram and monitoring settings
 ├── CONTRIBUTORS.md # Assignment 2 team members and responsibilities
 └── requirements.txt
 ```
@@ -109,6 +109,19 @@ python -m pytest
 
 **Windows note:** if the first estimate fails with `Model format error`, delete `models/` and restore it with
 `git -c core.autocrlf=false checkout -- models/`.
+
+**Optional — AI explanation (FR-05).** Without a key, "Why this price?" shows a template summary. To let Gemini
+write it instead:
+
+1. Copy your key from [Google AI Studio](https://aistudio.google.com/apikey) (the free tier is enough).
+2. Put it in `.env` as `GEMINI_API_KEY=...` (see `.env.example`), load it in the terminal that runs the backend with
+   `set -a; source .env; set +a`, and check it: `python -m app.ai_explanation --test`
+3. Restart the backend. Estimates now say `"summarySource": "ai"`, and the page shows "Written by Gemini".
+
+Gemini only rewords the model's numbers; the price always comes from the trained model. Only apartment details are
+sent, never names, emails or tokens. On the free tier, Google may use the requests to improve its products. The
+app sends at most 10 requests a minute (the free tier allows 15 a minute and 500 a day) and remembers recent
+answers; when the limit is reached or Gemini fails, it shows the template summary instead.
 
 **Optional — full Kaggle data** (for work on the data or the model; not needed to run the app). To compare against
 all 167,084 training listings instead of the built-in sample:
@@ -276,8 +289,10 @@ so repeated tests are not held back, and restart the server to reset the counter
     http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate; done
   ```
 
-- **Price model and AI explanations** — there is no switch to make the model fail and no LLM yet, so these rules
-  are covered by automated tests: `python -m pytest tests/test_monitoring.py -k "model or llm"`.
+- **AI explanations** — start the server with `GEMINI_API_KEY=wrong`, then change the estimator 10 times (each
+  different estimate is one Gemini request). All 10 fail, so the warning arrives; the page keeps the template summary.
+- **Price model** — there is no switch to make the model fail, so this rule is covered by automated tests:
+  `python -m pytest tests/test_monitoring.py -k model`.
 
 ## 11. Frontend
 

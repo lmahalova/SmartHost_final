@@ -13,7 +13,7 @@ Authorization rules
 * 403 Forbidden is used when a host explicitly asks for another owner's data
   through the `ownerId` list filter, and for every write attempted by a guest.
 """
-from . import monitoring, pricing
+from . import ai_explanation, monitoring, pricing
 from .auth import User
 from .errors import ApiError
 from .store import ApartmentStore, public_view
@@ -119,7 +119,8 @@ def estimate_price(user: User, raw_body: bytes) -> dict:
                                     "Open an apartment to see its estimated price.")
     features = pricing.validate_estimate_input(parse_json_body(raw_body))
     with monitoring.tracked_prediction():      # counts successes / failures for the price-model alert
-        return pricing.estimate(features)
+        result = pricing.estimate(features)
+    return ai_explanation.add_ai_summary(result)   # FR-05: Gemini's wording when available
 
 
 def estimate_apartment(user: User, apt_id: str, query: dict) -> dict:
@@ -135,5 +136,6 @@ def estimate_apartment(user: User, apt_id: str, query: dict) -> dict:
     features["nightlyPrice"] = apt.get("nightlyPrice")
     with monitoring.tracked_prediction():
         result = pricing.estimate(features)
+    ai_explanation.add_ai_summary(result)
     result["apartmentId"] = apt["id"]
     return result
