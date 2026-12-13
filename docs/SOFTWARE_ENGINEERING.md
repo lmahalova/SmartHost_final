@@ -98,5 +98,4 @@ Section numbers like "README section 6" refer to the project [`README.md`](../RE
 
 ## 10. Still open
 
-1. FR-05 (AI explanation with the Claude API): the explanation is still a template; the monitoring hooks exist (`monitoring.tracked_llm_call()`).
-2. Frontend tests: only the build is checked in CI.
+1. Frontend tests: only the build is checked in CI.
