@@ -363,6 +363,33 @@ context: similar listings and the range.
 curl "http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate?season=high" -H "Authorization: Bearer user-a-token"
 ```
 
+### 4.8b Saved estimates — `/api/v1/saved-estimates`
+
+`POST /estimates` saves nothing, because the estimator calls it on every change in the form. A host saves an estimate
+on purpose; it is stored in the `price_estimates` table with a copy of the inputs, so it still makes sense after
+the apartment changes. The server calculates the price again from the inputs: a saved price always comes from the model.
+
+| Method | Path | Result |
+|---|---|---|
+| POST | `/api/v1/saved-estimates` | `201 Created`, `Location: /api/v1/saved-estimates/{id}`. Body: the same fields as `POST /estimates`, plus optional `apartmentId` (one of the host's apartments) |
+| GET | `/api/v1/saved-estimates` | `200`, newest first; `meta.total` |
+| GET | `/api/v1/saved-estimates/{id}` | `200` |
+| DELETE | `/api/v1/saved-estimates/{id}` | `200` |
+
+Saved estimate object: `id`, `userId`, `apartmentId` (`null` if none, or if that apartment was deleted), `input`,
+`season`, `estimatedPrice`, `priceRange` (`min`, `max`), `currency`, `modelVersion`, `createdAt`.
+
+- **Who:** hosts see and delete only their own (someone else's answers `404`, like apartments); admins see all;
+  `user` accounts get `403`; no token `401`.
+- **Errors:** `400 VALIDATION_ERROR` (same rules as `POST /estimates`); `404` for an unknown id or another host's
+  `apartmentId`.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/saved-estimates -H "Authorization: Bearer user-a-token" \
+  -H "Content-Type: application/json" \
+  -d '{"city":"London","propertyType":"Entire rental unit","roomType":"Entire home/apt","accommodates":4,"bedrooms":2,"beds":2,"bathrooms":1}'
+```
+
 ### 4.9 `GET /api/v1/options` — form options
 - **Auth:** none (contains no user data).
 - **Success `200`:** `data` = `{ propertyTypes[], roomTypes[], amenities[{value,label}], seasons[], cities[], currency }`
@@ -409,6 +436,8 @@ curl http://127.0.0.1:8000/api/v1/health
 | 200 | `POST /estimates` with valid features; `GET /apartments/apt_101/estimate` as user A |
 | 400 | `POST /estimates` with `{"season":"winter"}`; `GET /apartments/apt_101/estimate?foo=1` |
 | 404 | user A → `GET /apartments/apt_201/estimate` |
+| 201 | `POST /saved-estimates` with valid features as user A |
+| 404 | user A → `GET /saved-estimates/{id of user B's estimate}` |
 | 200 | `GET /health` while the API and the database work |
 | 503 | `GET /health` when the database cannot be opened |
 

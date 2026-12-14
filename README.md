@@ -22,7 +22,7 @@ price with its fair price; administrators manage everything.
 | FR-03 | Nightly price estimate from the trained LightGBM model, with a price range and confidence |
 | FR-04 | The 5 most similar real listings in the same city, each with a 0–100% match score |
 | FR-05 | "Why this price?": the factors that raise or lower the price, and a short explanation written by Google Gemini from the model's numbers (a template summary when no Gemini key is set) |
-| FR-06 | What-if analysis: every change in the estimator updates the price |
+| FR-06 | What-if analysis: every change in the estimator updates the price; hosts can save an estimate to come back to it |
 | FR-07 | "How to earn more": the amenities that would raise the price most |
 | FR-08 | Documented REST API: Swagger UI at `/docs`, `docs/API.md`, Postman collection |
 | FR-09 | Monitoring and Telegram alerts (section 10) |
@@ -193,6 +193,10 @@ A host asking for another host's apartment gets `404`, so other apartments' exis
 | DELETE | `/api/v1/apartments/{apt_id}` | Delete an apartment |
 | GET | `/api/v1/apartments/{apt_id}/estimate` | Price estimate for a saved apartment |
 | POST | `/api/v1/estimates` | Price estimate from apartment details (what-if) |
+| POST | `/api/v1/saved-estimates` | Calculate and save an estimate (`201 Created` + `Location`) |
+| GET | `/api/v1/saved-estimates` | The host's saved estimates, newest first (all of them for admins) |
+| GET | `/api/v1/saved-estimates/{id}` | One saved estimate |
+| DELETE | `/api/v1/saved-estimates/{id}` | Delete a saved estimate |
 | GET | `/api/v1/options` | Form options: property types, room types, amenities, cities |
 | GET | `/api/v1/health` | Health check of the API and database (`200` or `503`) |
 | GET | `/api/v1/greeting` | Public HTML greeting page |
@@ -234,8 +238,8 @@ and delete `data/smarthost.db`.
 
 ## 9. Testing
 
-`python -m pytest` runs 157 automated test cases (API, auth and roles, validation, database, estimates and the ML
-model, similar listings, alerts, monitoring and the watchdog). They use a temporary database and never send Telegram
+`python -m pytest` runs 211 automated test cases (API, auth and roles, validation, database, estimates, saved estimates and the
+ML model, similar listings, alerts, monitoring and the watchdog). They use a temporary database and never send Telegram
 messages. GitHub Actions runs them and the frontend build on every push to `main`. Manual testing: Swagger UI or
 `postman/SmartHost.postman_collection.json`.
 
@@ -365,7 +369,22 @@ backend; `components/` holds the pages (landing, apartment list, estimator, pric
 - `docs/evaluation/` — measured AI results, re-run with `python -m scripts.evaluate_ai_explanation` (needs
   `GEMINI_API_KEY`) and `python -m scripts.evaluate_baku_model` (needs the AirROI Baku sample in `data/raw/`)
 
-## 13. Assignment 2
+## 13. Changes from the project proposal
+
+We built every feature (FR-01 to FR-09) and every monitoring rule in the proposal. These are the places where the
+final project differs from it, and why:
+
+| Proposal | Final project | Why |
+|---|---|---|
+| PostgreSQL | SQLite | Agreed with the instructor. SQLite is a single file and needs no database server, so anyone can run the project after `git clone`. The tables, keys and relationships are the ones planned for PostgreSQL (`app/schema.sql`). |
+| Anthropic Claude API for the "Why this price?" text | Google Gemini (`gemini-3.5-flash-lite`) | The proposal's rules ask for free tools. The Claude API needs paid credits; Gemini has a free tier (15 requests a minute, 500 a day) that covers our use. The task is small (rewording the model's numbers in 2–3 sentences), so a small, fast model is enough: measured median answer 0.93 s, and no wrong amounts in 15 test cases (`docs/evaluation/`). |
+| scikit-learn / XGBoost model | LightGBM | On the validation set we compared baselines, Ridge regression, CatBoost and LightGBM; LightGBM had the lowest error (MAE 68.8 vs 70.1 for CatBoost and 80.7 for Ridge, `docs/baseline_validation.csv`). LightGBM is a gradient-boosting library like XGBoost, and it handles the dataset's categories directly. |
+| Docker and Render hosting | The app runs locally | Agreed with the instructor: not needed. Setup is two commands per part (section 5) on Windows, macOS and Linux. |
+| Figma mockups, Jupyter notebooks | Not used | We designed the UI directly in React, and model training is in Python scripts (`ml/`), which can be re-run and reviewed in Git. |
+| Inputs: season, local events, demand nearby | Season only (low / mid / high) | The Kaggle dataset has no event or demand data, so the model cannot learn their effect, and an input the model ignores would mislead hosts. Season is applied as a multiplier on the model's price. |
+| Investors and property managers as a second user group | Same estimator, no separate screen | They use the same tools as hosts: they estimate any apartment or city, compare results and save them (saved estimates). |
+
+## 14. Assignment 2
 
 The project started as the Assignment 2 mock REST API: apartment CRUD with predefined tokens, validation,
 standardized responses and a greeting page, with data kept in memory. All of it still works; storage moved to

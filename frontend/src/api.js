@@ -103,6 +103,14 @@ export const api = {
   estimate: (token, features) =>
     request("/estimates", { method: "POST", body: features, token }).then((r) => r.data),
 
+  saveEstimate: (token, features) =>
+    request("/saved-estimates", { method: "POST", body: features, token }).then((r) => r.data),
+
+  savedEstimates: (token) => request("/saved-estimates", { token }).then((r) => r.data),
+
+  deleteSavedEstimate: (token, id) =>
+    request(`/saved-estimates/${encodeURIComponent(id)}`, { method: "DELETE", token }),
+
   apartmentEstimate: (token, id, season) =>
     request(`/apartments/${encodeURIComponent(id)}/estimate` + query({ season }), { token }).then((r) => r.data),
 };

@@ -349,6 +349,12 @@ button.link:hover { text-decoration: underline; }
 /* ---------- estimator ---------- */
 .estimator { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: var(--sp-6); align-items: start; }
 .estimator-form { padding: var(--sp-5); }
+.estimator-side { display: grid; gap: var(--sp-5); align-content: start; min-width: 0; }
+.saved-estimates ul { list-style: none; margin: 0; padding: 0; }
+.saved-estimates li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--border); }
+.saved-estimates li:first-child { border-top: 0; padding-top: 0; }
+.saved-estimates .grow { flex: 1; min-width: 0; }
+.saved-estimates .small-text { font-size: 0.8125rem; margin-top: 2px; }
 /* On desktop the result stays in view: it is pinned below the top bar and scrolls on its own. */
 .estimator-result {
   position: sticky; top: calc(var(--topbar-h) + var(--sp-4));

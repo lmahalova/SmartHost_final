@@ -13,7 +13,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import accounts, alerts, monitoring, pricing, service
+from . import accounts, alerts, monitoring, pricing, saved_estimates, service
 from .auth import User, authenticate, bearer_token
 from .config import API_VERSION, PROJECT_NAME
 from .dataset_schema import REQUIRED_FEATURES
@@ -220,3 +220,39 @@ async def create_estimate(request: Request, user: User = Depends(current_user)):
 def apartment_estimate(apt_id: str, request: Request, user: User = Depends(current_user)):
     result = service.estimate_apartment(user, apt_id, dict(request.query_params))
     return JSONResponse(content=success_body("Price estimated successfully.", result))
+
+
+# ------------------------------------------------------- saved estimates ----
+SAVE_ESTIMATE_DOC = {"requestBody": {"required": True, "content": {"application/json": {"schema": {
+    "type": "object", "required": list(REQUIRED_FEATURES), "additionalProperties": False,
+    "properties": {**_ESTIMATE_PROPS,
+                   "apartmentId": {"type": "string", "example": "apt_101",
+                                   "description": "optional: the host's apartment this estimate belongs to"}}}}}}}
+
+
+@app.post("/api/v1/saved-estimates", status_code=201, tags=["estimates"], openapi_extra=SAVE_ESTIMATE_DOC)
+async def create_saved_estimate(request: Request, user: User = Depends(current_user)):
+    """Hosts: calculate an estimate and keep it (table price_estimates)."""
+    body = await request.body()
+    item = await run_in_threadpool(saved_estimates.save_estimate, user, body)
+    return JSONResponse(status_code=201, content=success_body("Estimate saved successfully.", item),
+                        headers={"Location": f"/api/{API_VERSION}/saved-estimates/{item['id']}"})
+
+
+@app.get("/api/v1/saved-estimates", tags=["estimates"])
+def list_saved_estimates(user: User = Depends(current_user)):
+    items = saved_estimates.list_saved(user)
+    return JSONResponse(content=success_body("Saved estimates retrieved successfully.", items,
+                                             meta={"total": len(items)}))
+
+
+@app.get("/api/v1/saved-estimates/{estimate_id}", tags=["estimates"])
+def get_saved_estimate(estimate_id: str, user: User = Depends(current_user)):
+    return JSONResponse(content=success_body("Saved estimate retrieved successfully.",
+                                             saved_estimates.get_saved(user, estimate_id)))
+
+
+@app.delete("/api/v1/saved-estimates/{estimate_id}", tags=["estimates"])
+def delete_saved_estimate(estimate_id: str, user: User = Depends(current_user)):
+    saved_estimates.delete_saved(user, estimate_id)
+    return JSONResponse(content=success_body("Saved estimate deleted successfully.", None))

@@ -1,7 +1,8 @@
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { Bookmark, CircleAlert, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apartmentPayload, api } from "../api.js";
 import EstimateResult from "./EstimateResult.jsx";
+import SavedEstimates from "./estimate/SavedEstimates.jsx";
 import FeatureFields, { FEATURE_DEFAULTS, featurePayload, featuresFromApartment, validateFeatures } from "./FeatureFields.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 
@@ -24,7 +25,17 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [applying, setApplying] = useState(false);
+  const [saved, setSaved] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(null);
   const requestId = useRef(0);
+
+  // The host's saved estimates (table price_estimates).
+  useEffect(() => {
+    let cancelled = false;
+    api.savedEstimates(user.token).then((items) => !cancelled && setSaved(items)).catch(() => {});
+    return () => { cancelled = true; };
+  }, [user.token]);
 
   // Switching to another apartment (or back to a blank form) resets the inputs.
   useEffect(() => {
@@ -86,6 +97,33 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
     }
   }
 
+  async function saveEstimate() {
+    setSaving(true);
+    try {
+      const body = featurePayload(features);
+      if (apartment && !changed) body.apartmentId = apartment.id;
+      const item = await api.saveEstimate(user.token, body);
+      setSaved((list) => [item, ...list]);
+      notify("Estimate saved.");
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteSaved(item) {
+    setDeleting(item.id);
+    try {
+      await api.deleteSavedEstimate(user.token, item.id);
+      setSaved((list) => list.filter((x) => x.id !== item.id));
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setDeleting(null);
+    }
+  }
+
   const fieldErr = error?.fields || {};
 
   return (
@@ -95,6 +133,9 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
           <h1 id="estimator-title">Price estimator</h1>
           <p>Describe the apartment. Every change updates the fair price, so you can try ideas before you list.</p>
         </div>
+        <button type="button" className="btn primary" onClick={saveEstimate} disabled={!result || loading || saving || Boolean(error)}>
+          <Bookmark className="icon" aria-hidden /> {saving ? "Saving…" : "Save estimate"}
+        </button>
       </div>
 
       {apartment && (
@@ -112,9 +153,12 @@ export default function Estimator({ user, options, apartment, onClearApartment, 
       )}
 
       <div className="estimator">
-        <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate aria-label="Apartment details">
-          <FeatureFields idPrefix="e" values={features} onChange={change} errors={fieldErr} options={options} />
-        </form>
+        <div className="estimator-side">
+          <form className="estimator-form card" onSubmit={(e) => e.preventDefault()} noValidate aria-label="Apartment details">
+            <FeatureFields idPrefix="e" values={features} onChange={change} errors={fieldErr} options={options} />
+          </form>
+          <SavedEstimates items={saved} onDelete={deleteSaved} deleting={deleting} />
+        </div>
 
         <div className="estimator-result">
           {error && !result && (

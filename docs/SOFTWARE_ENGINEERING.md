@@ -58,7 +58,7 @@ Section numbers like "README section 6" refer to the project [`README.md`](../RE
 
 | Concept | Where in SmartHost | Evidence |
 |---|---|---|
-| Unit and integration tests | 151 pytest test functions in 16 files, 157 test cases with parameters (API, auth, estimates, ML integration, market sample, persistence, alerts, monitoring, watchdog and more) | `tests/` |
+| Unit and integration tests | 191 pytest test functions in 21 files, 211 test cases with parameters (API, auth, estimates, saved estimates, ML integration, market sample, persistence, alerts, monitoring, watchdog and more) | `tests/` |
 | Continuous integration | GitHub Actions runs `pytest` (Python 3.10) and `npm ci` + `npm run build` (Node 20) on every push and pull request to `main` | `.github/workflows/ci.yml` |
 | Input validation | Every request body and query parameter is checked, with field-level error messages | `app/validation.py`, `app/accounts.py` |
 | Error handling | One `ApiError` type, mapped to status codes by central exception handlers; unexpected errors return a safe 500 and trigger an alert | `app/errors.py`, `app/main.py` |
