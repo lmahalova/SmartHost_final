@@ -73,6 +73,7 @@ def test_settings_defaults_follow_the_proposal():
     assert (s.slow_estimate_seconds, s.slow_estimate_window) == (4, 300)
     assert (s.model_error_percent, s.llm_error_percent, s.llm_window) == (5, 10, 600)
     assert (s.failed_logins, s.failed_login_window) == (10, 300)
+    assert (s.estimate_success_percent, s.estimate_success_window, s.estimate_success_min_requests) == (80, 600, 10)
 
 
 def test_settings_from_environment(caplog):
@@ -117,7 +118,7 @@ def test_five_server_errors_in_a_minute_send_exactly_one_alert(monkeypatch, tran
         client.get("/api/v1/apartments", headers=HOST_A)
     texts = rule_alerts(transport, "[ALERT] API")
     assert len(texts) == 1                                               # 5th error alerts, 6th and 7th do not
-    assert texts[0].startswith("[ALERT] API: 5 server errors in the last minute\nSmartHost (test) · ")
+    assert texts[0].startswith("[ALERT] API: 5 server errors in the last minute (threshold: 5)\nSmartHost (test) · ")
     # the existing per-error alert is kept: one message for this error (then repeats are counted)
     assert len([t for t in transport.sent if "server error (test)" in t]) == 1
 
@@ -173,7 +174,7 @@ def test_slow_estimates_send_one_warning(clock, transport):
         m.record_request("POST", "/api/v1/estimates", 200, duration)
         clock.now += 30
     m.record_request("GET", "/api/v1/apartments/{apt_id}/estimate", 200, 5.5)
-    assert transport.sent == ["[WARNING] Price estimates are slow (avg 4.5 s)\n" + transport.sent[0].split("\n")[1]]
+    assert transport.sent == ["[WARNING] Price estimates are slow (avg 4.5 s over 5 minutes; threshold: 4 s)\n" + transport.sent[0].split("\n")[1]]
 
 
 def test_fast_estimates_and_other_slow_routes_do_not_warn(clock, transport):
@@ -199,7 +200,48 @@ def test_the_middleware_times_estimate_requests(monkeypatch, transport):
     monkeypatch.setattr(service, "estimate_price", lambda user, body: {"estimatedPrice": 50})
     for _ in range(3):
         assert client.post("/api/v1/estimates", headers=HOST_A, json=ESTIMATE_BODY).status_code == 200
-    assert rule_alerts(transport, "[WARNING] Price estimates are slow (avg 5.0 s)")
+    assert rule_alerts(transport, "[WARNING] Price estimates are slow (avg 5.0 s over 5 minutes; threshold: 4 s)")
+
+
+# ------------------------------------------- business: estimate success ----
+def test_low_estimate_success_rate_warns_once(transport):
+    m = monitoring.monitor
+    for status in [200] * 7 + [400] * 2:
+        m.record_request("POST", "/api/v1/estimates", status, 0.1)
+    assert transport.sent == []                                         # 9 requests: too few to judge
+    m.record_request("POST", "/api/v1/estimates", 422, 0.1)             # 7 of 10 = 70% got a price
+    assert [t.split("\n")[0] for t in transport.sent] == [
+        "[WARNING] Hosts are not getting prices: 70% of estimates succeeded in the last 10 minutes "
+        "(threshold: 80%)"]
+    m.record_request("GET", "/api/v1/apartments/{apt_id}/estimate", 500, 0.1)
+    assert len(transport.sent) == 1                                     # same incident
+
+
+def test_exactly_eighty_percent_success_does_not_warn(transport):
+    for status in [200] * 8 + [400] * 2:
+        monitoring.monitor.record_request("POST", "/api/v1/estimates", status, 0.1)
+    assert transport.sent == []
+
+
+def test_logins_guests_and_wrong_links_do_not_count_as_failed_estimates(transport):
+    m = monitoring.monitor
+    for status in [200] * 10 + [401, 403, 404] * 5:
+        m.record_request("POST", "/api/v1/estimates", status, 0.1)
+    m.record_request("GET", "/api/v1/apartments", 400, 0.1)            # not an estimate
+    stats = m.stats()
+    assert (stats["estimateResults"], stats["successfulEstimates"]) == (10, 10)
+    assert transport.sent == []
+
+
+def test_old_estimate_failures_leave_the_ten_minute_window(clock, transport):
+    m = monitoring.monitor
+    for _ in range(10):
+        m.record_request("POST", "/api/v1/estimates", 400, 0.1)
+    assert len(transport.sent) == 1
+    clock.now += 601
+    for _ in range(10):
+        m.record_request("POST", "/api/v1/estimates", 200, 0.1)
+    assert m.stats()["activeRules"] == []                               # recovered: the next incident alerts again
 
 
 # ------------------------------------------------------- 4. price model ----
@@ -209,7 +251,7 @@ def test_price_model_alert_above_five_percent(clock, transport):
         m.record_prediction(ok)
     assert transport.sent == []                                         # 19 predictions: too few to judge
     m.record_prediction(False)                                          # 2 of 20 = 10%
-    assert [t.split("\n")[0] for t in transport.sent] == ["[ALERT] Price model is failing (10% errors)"]
+    assert [t.split("\n")[0] for t in transport.sent] == ["[ALERT] Price model is failing (10% errors; threshold: 5%)"]
     m.record_prediction(False)
     assert len(transport.sent) == 1                                     # same incident
 
@@ -222,7 +264,7 @@ def test_exactly_five_percent_does_not_alert(transport):
 
 def test_model_load_failure_alerts_at_once(transport):
     monitoring.record_model_load_failure()
-    assert transport.sent[0].startswith("[ALERT] Price model is failing (100% errors)")
+    assert transport.sent[0].startswith("[ALERT] Price model is failing (100% errors; threshold: 5%): the model could not be loaded")
 
 
 def test_estimates_are_counted_as_predictions(monkeypatch, market_db):
@@ -253,7 +295,7 @@ def test_llm_failures_above_ten_percent_warn_once(transport):
     for ok in [True] * 8 + [False] * 2:                                # 2 of 10 = 20%
         monitoring.record_llm_result(ok)
     assert [t.split("\n")[0] for t in transport.sent] == [
-        "[WARNING] AI explanation service is failing (20% errors)"]
+        "[WARNING] AI explanation service is failing (20% errors; threshold: 10%)"]
 
 
 def test_llm_at_exactly_ten_percent_does_not_warn(transport):
@@ -286,7 +328,8 @@ def test_database_errors_alert_with_cooldown_and_repeat_count(clock, transport):
     monitoring.record_db_error(sqlite3.OperationalError("database is locked"))
     monitoring.record_db_error(sqlite3.OperationalError("database is locked"))
     assert len(transport.sent) == 1
-    assert transport.sent[0].startswith("[ALERT] Cannot connect to the database\nOperationalError: database is locked")
+    assert transport.sent[0].startswith("[ALERT] Cannot connect to the database (threshold: any error)\n"
+                                    "OperationalError: database is locked")
     clock.now += 601
     monitoring.record_db_error(sqlite3.OperationalError("unable to open database file"))
     assert len(transport.sent) == 2 and "Happened 1 more time" in transport.sent[1]
@@ -304,7 +347,8 @@ def test_sqlite_errors_in_queries_are_detected(transport):
     with pytest.raises(sqlite3.OperationalError):
         with database.connect_db() as conn:
             conn.execute("SELECT * FROM table_that_does_not_exist")
-    assert transport.sent[0].startswith("[ALERT] Cannot connect to the database\nOperationalError: no such table")
+    assert transport.sent[0].startswith("[ALERT] Cannot connect to the database (threshold: any error)\n"
+                                    "OperationalError: no such table")
 
 
 def test_an_unreachable_database_alerts_and_the_api_still_answers(monkeypatch, tmp_path, transport):
@@ -326,7 +370,8 @@ def test_ten_failed_logins_for_one_account_alert_without_email_or_password(trans
     assert login("host.a@smarthost.test", "wrong-pass-1").status_code == 401
     assert len(transport.sent) == 1
     text = transport.sent[0]
-    assert text.startswith("[ALERT] Possible password attack on user #user-a\n")
+    assert text.startswith("[ALERT] Possible password attack on user #user-a: 10 failed logins in 5 minutes "
+                           "(threshold: 10)\n")
     assert "host.a" not in text and "smarthost.test" not in text and "wrong-pass" not in text
     assert login("host.a@smarthost.test", "wrong-pass-1").status_code == 401
     assert len(transport.sent) == 1                                     # same incident
@@ -336,7 +381,8 @@ def test_ten_failed_logins_for_one_account_alert_without_email_or_password(trans
 def test_unknown_emails_are_counted_by_hash_and_called_unknown_account(transport):
     for email in ["nobody@example.com", "  Nobody@Example.COM "] * 5:    # the same email, written two ways
         monitoring.record_failed_login(None, email)
-    assert [t.split("\n")[0] for t in transport.sent] == ["[ALERT] Possible password attack on unknown account"]
+    assert [t.split("\n")[0] for t in transport.sent] == [
+        "[ALERT] Possible password attack on unknown account: 10 failed logins in 5 minutes (threshold: 10)"]
     assert "nobody" not in transport.sent[0].lower() and "example" not in transport.sent[0].lower()
 
 

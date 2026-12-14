@@ -51,13 +51,13 @@ def test_two_failures_are_not_enough():
 def test_three_failures_in_a_row_alert_once_with_the_start_time():
     s = Script([False] * 6)
     s.run(make(s), 6)
-    assert s.sent == ["[ALERT] SmartHost backend is down since 14:05"]
+    assert s.sent == ["[ALERT] SmartHost backend is down since 14:05 (3 failed health checks in a row; threshold: 3)"]
 
 
 def test_one_recovered_message_when_healthy_again():
     s = Script([False] * 5 + [True, True, True])
     s.run(make(s), 8)
-    assert s.sent == ["[ALERT] SmartHost backend is down since 14:05",
+    assert s.sent == ["[ALERT] SmartHost backend is down since 14:05 (3 failed health checks in a row; threshold: 3)",
                       "[RECOVERED] SmartHost backend is back up (down since 14:05, 5 min)"]
 
 
@@ -74,7 +74,8 @@ def test_a_failed_telegram_send_is_retried_at_the_next_failed_check():
     assert len(s.sent) == 1 and not dog.alerted
     s.notify_ok = True
     s.run(dog, 2)
-    assert s.sent == ["[ALERT] SmartHost backend is down since 14:05"] * 2 and dog.alerted
+    assert [m.split(" (")[0] for m in s.sent] == ["[ALERT] SmartHost backend is down since 14:05"] * 2
+    assert dog.alerted
 
 
 def test_a_second_outage_alerts_again():

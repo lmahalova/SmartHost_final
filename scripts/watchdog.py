@@ -4,7 +4,7 @@ A crashed or unreachable server cannot send its own alert, so this runs as a sep
 deployment, ideally on a different machine or service). Every --interval seconds it calls
 GET /api/v1/health. When --failures checks in a row fail (3 by default), it sends:
 
-    [ALERT] SmartHost backend is down since HH:MM
+    [ALERT] SmartHost backend is down since HH:MM (N failed health checks in a row; threshold: 3)
 
 where HH:MM is the time of the first failed check (this machine's local time). When the backend is
 healthy again, it sends one message:
@@ -91,7 +91,8 @@ class Watchdog:
         if self.down_since is None:
             self.down_since = now
         if self.failures >= self.failures_needed and not self.alerted:
-            message = f"[ALERT] SmartHost backend is down since {self._clock_time(self.down_since)}"
+            message = (f"[ALERT] SmartHost backend is down since {self._clock_time(self.down_since)} "
+                       f"({self.failures} failed health checks in a row; threshold: {self.failures_needed})")
             self.alerted = self.notify(message)   # if Telegram failed, try again at the next failed check
             return False, reason, message
         return False, reason, None

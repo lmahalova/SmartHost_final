@@ -1,0 +1,38 @@
+{
+  "listings": 92,
+  "mae_azn": 52.4,
+  "baseline_median_mae_azn": 59.6,
+  "within_25_percent": 41,
+  "median_percent_error": 30.5,
+  "under_predicted": 69,
+  "median_predicted_azn": 86,
+  "median_real_azn": 100,
+  "by_bedrooms": {
+    "1": {
+      "listings": 42,
+      "median_predicted": 65,
+      "median_real": 81
+    },
+    "2": {
+      "listings": 38,
+      "median_predicted": 94,
+      "median_real": 114
+    },
+    "3": {
+      "listings": 9,
+      "median_predicted": 130,
+      "median_real": 182
+    },
+    "4": {
+      "listings": 2,
+      "median_predicted": 201,
+      "median_real": 434
+    },
+    "5": {
+      "listings": 1,
+      "median_predicted": 269,
+      "median_real": 630
+    }
+  },
+  "data": "AirROI Baku sample (CC BY-NC 4.0), ttm_avg_rate_native, entire homes only"
+}

@@ -114,9 +114,29 @@ python -m pytest
 write it instead:
 
 1. Copy your key from [Google AI Studio](https://aistudio.google.com/apikey) (the free tier is enough).
-2. Put it in `.env` as `GEMINI_API_KEY=...` (see `.env.example`), load it in the terminal that runs the backend with
-   `set -a; source .env; set +a`, and check it: `python -m app.ai_explanation --test`
-3. Restart the backend. Estimates now say `"summarySource": "ai"`, and the page shows "Written by Gemini".
+2. Create `.env` from the example and put the key in it as `GEMINI_API_KEY=...` (`.env` is git-ignored; never put
+   the key in `.env.example`):
+   - macOS/Linux: `cp .env.example .env`
+   - Windows PowerShell: `Copy-Item .env.example .env`
+3. Load `.env` in the terminal that runs the backend (stop the backend first):
+   - macOS/Linux:
+
+     ```bash
+     set -a; source .env; set +a
+     ```
+
+   - Windows PowerShell:
+
+     ```powershell
+     Get-Content .env | ForEach-Object { if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] } }
+     ```
+
+4. Check the key: `python -m app.ai_explanation --test`
+5. Start the backend again in the same terminal. Estimates now say `"summarySource": "ai"`, and the page shows
+   "Written by Gemini".
+
+The same `.env` also holds the Telegram settings (section 10), so this step switches on alerts too. Loading only
+lasts for that terminal window: repeat step 3 each time you open a new one.
 
 Gemini only rewords the model's numbers; the price always comes from the trained model. Only apartment details are
 sent, never names, emails or tokens. On the free tier, Google may use the requests to improve its products. The
@@ -225,16 +245,37 @@ The backend logs every request and sends alerts to the team's Telegram chat (`ap
 A separate watchdog (`scripts/watchdog.py`) reports when the backend is down, because a crashed server cannot report
 itself.
 
-| What | Alert when | Message |
-|---|---|---|
-| Backend up | 3 failed health checks in a row (checked every minute) | `[ALERT] SmartHost backend is down since HH:MM` |
-| Server errors | 5+ HTTP `5xx` responses within 1 minute | `[ALERT] API: N server errors in the last minute` |
-| Estimate speed | estimates average more than 4 s over 5 minutes | `[WARNING] Price estimates are slow (avg X.X s)` |
-| Price model | more than 5% of predictions fail, or the model cannot load | `[ALERT] Price model is failing (N% errors)` |
-| AI explanations | more than 10% of LLM requests fail within 10 minutes | `[WARNING] AI explanation service is failing (N% errors)` |
-| Database | any query or connection error | `[ALERT] Cannot connect to the database` |
-| Failed logins | 10 failed logins for one account within 5 minutes | `[ALERT] Possible password attack on user #<id>` |
-| Unexpected errors | every `500` | `🚨 SmartHost: server error (…)` with the endpoint and error |
+Eight rules cover three kinds of metric: **system** (is the service up and fast?), **AI** (do the model and Gemini
+work?) and **business** (do hosts get what they came for, a price?), plus one security rule. Every message names the
+metric, its current value and the threshold.
+
+| Metric (type) | Alert when | Why this threshold | Message |
+|---|---|---|---|
+| Backend up (system) | 3 failed health checks in a row (checked every minute) | one failed check can be a network blip; three in a row means it is really down, and we still know within about 3 minutes | `[ALERT] SmartHost backend is down since HH:MM (3 failed health checks in a row; threshold: 3)` |
+| Server errors (system) | 5+ HTTP `5xx` responses within 1 minute | a single `500` can be a fluke; five in a minute means a real bug that users keep hitting | `[ALERT] API: N server errors in the last minute (threshold: 5)` |
+| Estimate speed (system) | estimates average more than 4 s over 5 minutes | the price updates while the host types; above 4 s the page feels broken | `[WARNING] Price estimates are slow (avg X.X s over 5 minutes; threshold: 4 s)` |
+| Database (system) | any query or connection error | without the database nothing works, so no level of failure is acceptable | `[ALERT] Cannot connect to the database (threshold: any error)` |
+| Price model (AI) | more than 5% of predictions fail, or the model cannot load | the price is the product; even a few percent failing blocks many hosts | `[ALERT] Price model is failing (N% errors; threshold: 5%)` |
+| AI explanations (AI) | more than 10% of LLM requests fail within 10 minutes | the template text covers a failed Gemini call, so we accept more failures before alerting | `[WARNING] AI explanation service is failing (N% errors; threshold: 10%)` |
+| Estimate success (business) | under 80% of estimate requests return a price within 10 minutes (at least 10 requests) | a host comes for a price; when more than 1 in 5 attempts end without one, the form, a city list or the model is turning hosts away | `[WARNING] Hosts are not getting prices: N% of estimates succeeded in the last 10 minutes (threshold: 80%)` |
+| Failed logins (security) | 10 failed logins for one account within 5 minutes | people mistype 2–3 times; 10 in 5 minutes looks like password guessing | `[ALERT] Possible password attack on user #<id>: N failed logins in 5 minutes (threshold: 10)` |
+| Unexpected errors | every `500` | each crash needs its stack location and request ID to be fixed | `🚨 SmartHost: server error (…)` with the endpoint and error |
+
+For estimate success, `401`, `403` and `404` are not counted: they are a missing login, a guest using a host feature
+or a wrong link, not a host who was turned away.
+
+**What to do when an alert arrives**
+
+| Alert | Response steps |
+|---|---|
+| Backend down | 1. Check that the uvicorn process is running and port 8000 is free. 2. Read the last lines of the server log for the crash. 3. Restart the backend. 4. Wait for `[RECOVERED]` in the chat. |
+| Server errors | 1. Take the request ID from the `🚨 server error` message. 2. Find it in the server log to get the route and stack line. 3. Fix the bug, or revert the last merge if it started after a deploy. |
+| Slow estimates | 1. Check the server's CPU and memory. 2. Check whether Gemini is slow (log lines `AI explanation failed`); lower `GEMINI_TIMEOUT_SECONDS` if needed. 3. Restart the backend if the model is stuck. |
+| Database | 1. Check that `data/smarthost.db` exists, is a file and is not locked by another program. 2. Check the disk has free space. 3. Restore the last backup copy if the file is damaged, then restart. |
+| Price model | 1. Check `models/` holds the model files named in `models/model_metadata.json`. 2. Read the error in the log. 3. Restore the last working model files from Git and restart. |
+| AI explanations | 1. Run `python -m app.ai_explanation --test`. 2. Check the Gemini key and the free-tier quota. Hosts still get the template summary meanwhile, so this is not urgent. |
+| Estimate success | 1. Look in the request log for the status codes of `/estimates` (400/422 = rejected input, 5xx = crash). 2. If many are 400, check which field fails (a new city, a form change). 3. If 5xx, follow the price-model and server-error steps. |
+| Failed logins | 1. Check which account it is (the message has only its ID). 2. Tell the owner and reset the password if needed. 3. If it repeats, block the source address in front of the server. |
 
 Each alert is sent once per incident, then at most every 10 minutes. Messages never include tokens, passwords or
 request data. Thresholds can be changed with the `MONITOR_*` variables in `.env.example`.
@@ -246,6 +287,7 @@ request data. Thresholds can be changed with the `MONITOR_*` variables in `.env.
 2. Set the variables in the terminal that runs the server (without them, alerts are off):
    - macOS/Linux: `export TELEGRAM_BOT_TOKEN="…"` and `export TELEGRAM_CHAT_ID="…"`
    - Windows PowerShell: `$env:TELEGRAM_BOT_TOKEN="…"` and `$env:TELEGRAM_CHAT_ID="…"`
+   - Or put both in `.env` and load it as in section 5 (Gemini step 3); that loads all settings at once.
 3. Test: `python -m app.alerts --test` sends a test message.
 4. Start the watchdog in another terminal with the same variables:
    `python -m scripts.watchdog --url http://127.0.0.1:8000 --interval 60`
@@ -289,6 +331,19 @@ so repeated tests are not held back, and restart the server to reset the counter
     http://127.0.0.1:8000/api/v1/apartments/apt_101/estimate; done
   ```
 
+- **Estimate success (business)** — send 10 incomplete estimates (each is rejected with `400`, so 0% get a price):
+
+  ```bash
+  for i in $(seq 10); do curl -s -o /dev/null -X POST http://127.0.0.1:8000/api/v1/estimates \
+    -H "Authorization: Bearer user-a-token" -H "Content-Type: application/json" -d '{"city":"London"}'; done
+  ```
+
+  Windows PowerShell:
+
+  ```powershell
+  1..10 | ForEach-Object { try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/estimates -Headers @{Authorization="Bearer user-a-token"} -ContentType "application/json" -Body '{"city":"London"}' } catch {} }
+  ```
+
 - **AI explanations** — start the server with `GEMINI_API_KEY=wrong`, then change the estimator 10 times (each
   different estimate is one Gemini request). All 10 fail, so the warning arrives; the page keeps the template summary.
 - **Price model** — there is no switch to make the model fail, so this rule is covered by automated tests:
@@ -306,6 +361,9 @@ backend; `components/` holds the pages (landing, apartment list, estimator, pric
 - `docs/DIAGRAMS.md` — use-case, component, sequence and class diagrams
 - `docs/SOFTWARE_ENGINEERING.md` — software engineering practices in this project
 - `docs/ML_INTEGRATION.md` — the price model
+- `docs/AI_USE.md` — AI-use disclosure: AI tools we used and the AI inside SmartHost, with how each was checked
+- `docs/evaluation/` — measured AI results, re-run with `python -m scripts.evaluate_ai_explanation` (needs
+  `GEMINI_API_KEY`) and `python -m scripts.evaluate_baku_model` (needs the AirROI Baku sample in `data/raw/`)
 
 ## 13. Assignment 2
 

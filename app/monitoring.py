@@ -4,13 +4,23 @@ The backend watches itself and sends an alert to the team's Telegram chat, throu
 of these rules fires. The defaults are the proposal's; each one can be changed with an environment
 variable (see .env.example and MonitorSettings below).
 
-    Rule                   Fires when                                                  Message
-    server errors          5 or more HTTP 5xx responses within 1 minute                [ALERT] API: N server errors in the last minute
-    slow price estimates   estimate requests average more than 4 s over 5 minutes      [WARNING] Price estimates are slow (avg X.X s)
-    price model            more than 5% of predictions fail, or the model fails to load [ALERT] Price model is failing (N% errors)
-    AI explanations        more than 10% of LLM requests fail within 10 minutes        [WARNING] AI explanation service is failing (N% errors)
-    database               any SQLite query or connection error                        [ALERT] Cannot connect to the database
-    failed logins          10 failed logins for one account within 5 minutes           [ALERT] Possible password attack on user #<id>
+    Rule (type)                  Fires when                                                   Message (first line)
+    server errors (system)       5 or more HTTP 5xx responses within 1 minute                 [ALERT] API: N server errors in the last minute (threshold: 5)
+    slow estimates (system)      estimate requests average more than 4 s over 5 minutes       [WARNING] Price estimates are slow (avg X.X s over 5 minutes; threshold: 4 s)
+    database (system)            any SQLite query or connection error                         [ALERT] Cannot connect to the database (threshold: any error)
+    price model (AI)             more than 5% of predictions fail, or the model fails to load [ALERT] Price model is failing (N% errors; threshold: 5%)
+    AI explanations (AI)         more than 10% of LLM requests fail within 10 minutes         [WARNING] AI explanation service is failing (N% errors; threshold: 10%)
+    estimate success (business)  under 80% of hosts' estimate requests return a price          [WARNING] Hosts are not getting prices: N% of estimates succeeded in the last
+                                 within 10 minutes (at least 10 requests)                      10 minutes (threshold: 80%)
+    failed logins (security)     10 failed logins for one account within 5 minutes            [ALERT] Possible password attack on user #<id>: N failed logins in 5 minutes (threshold: 10)
+
+Every message names the metric, its current value and the threshold. Why each threshold was chosen, and
+what to do when an alert arrives, is in README section 10.
+
+"Estimate success" is the business metric: an estimate is what a host comes for. It counts estimate requests
+that end with a price (2xx) against those that do not (400 and 422 invalid input, 5xx). 401, 403 and 404
+are not counted: they are a missing login, a guest using a host feature, or a wrong link, not a host who
+was turned away.
 
 "Backend is down" is checked by scripts/watchdog.py instead, because a crashed server cannot report itself.
 
@@ -71,6 +81,9 @@ class MonitorSettings:
     llm_min_requests: int = 10                 # ... out of at least this many requests
     failed_logins: int = 10                    # failed logins for one account ...
     failed_login_window: float = 300.0         # ... within 5 minutes
+    estimate_success_percent: float = 80.0     # fewer than this share of estimate requests return a price ...
+    estimate_success_window: float = 600.0     # ... within 10 minutes ...
+    estimate_success_min_requests: int = 10    # ... out of at least this many counted requests
 
     @classmethod
     def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "MonitorSettings":
@@ -106,7 +119,13 @@ ENV_VARS = {
     "llm_min_requests": "MONITOR_LLM_MIN_REQUESTS",
     "failed_logins": "MONITOR_FAILED_LOGINS",
     "failed_login_window": "MONITOR_FAILED_LOGIN_WINDOW_SECONDS",
+    "estimate_success_percent": "MONITOR_ESTIMATE_SUCCESS_PERCENT",
+    "estimate_success_window": "MONITOR_ESTIMATE_SUCCESS_WINDOW_SECONDS",
+    "estimate_success_min_requests": "MONITOR_ESTIMATE_SUCCESS_MIN_REQUESTS",
 }
+
+# Estimate responses that do not count toward the success rate (see the module docstring).
+NOT_COUNTED_STATUSES = frozenset({401, 403, 404})
 
 
 class SlidingWindow:
@@ -141,6 +160,14 @@ def _percent(failed: int, total: int) -> float:
     return 100.0 * failed / total if total else 0.0
 
 
+def _span(seconds: float) -> str:
+    """60 -> "1 minute", 300 -> "5 minutes", 90 -> "90 seconds"."""
+    if seconds >= 60 and seconds % 60 == 0:
+        minutes = int(seconds // 60)
+        return "1 minute" if minutes == 1 else f"{minutes} minutes"
+    return f"{seconds:g} seconds"
+
+
 def _never_raises(method):
     """Monitoring must never break the request that is being monitored."""
     @functools.wraps(method)
@@ -168,6 +195,7 @@ class Monitor:
         self._predictions = SlidingWindow(s.model_window)
         self._llm_results = SlidingWindow(s.llm_window)
         self._failed_logins: Dict[str, SlidingWindow] = {}
+        self._estimate_results = SlidingWindow(s.estimate_success_window)   # value 1 = the host got a price
         self._active: set = set()   # rules that are above their threshold right now
 
     # ------------------------------------------------------------ events ----
@@ -180,15 +208,27 @@ class Monitor:
                 self._server_errors.add(now)
                 count = len(self._server_errors.values(now))
                 window = "minute" if s.server_error_window == 60 else f"{s.server_error_window:g} seconds"
-                messages.append(self._incident("server-errors", count >= s.server_errors,
-                                               f"[ALERT] API: {count} server errors in the last {window}"))
+                messages.append(self._incident(
+                    "server-errors", count >= s.server_errors,
+                    f"[ALERT] API: {count} server errors in the last {window} (threshold: {s.server_errors})"))
             if (method, route) in ESTIMATE_ROUTES:
                 self._estimate_times.add(now, duration)
                 times = self._estimate_times.values(now)
                 average = sum(times) / len(times)
                 slow = len(times) >= s.slow_estimate_min_requests and average > s.slow_estimate_seconds
-                messages.append(self._incident("slow-estimates", slow,
-                                               f"[WARNING] Price estimates are slow (avg {average:.1f} s)"))
+                messages.append(self._incident(
+                    "slow-estimates", slow,
+                    f"[WARNING] Price estimates are slow (avg {average:.1f} s over "
+                    f"{_span(s.slow_estimate_window)}; threshold: {s.slow_estimate_seconds:g} s)"))
+                if status not in NOT_COUNTED_STATUSES:
+                    self._estimate_results.add(now, 1.0 if 200 <= status < 300 else 0.0)
+                    results = self._estimate_results.values(now)
+                    success = 100.0 * sum(results) / len(results)
+                    low = len(results) >= s.estimate_success_min_requests and success < s.estimate_success_percent
+                    messages.append(self._incident(
+                        "estimate-success", low,
+                        f"[WARNING] Hosts are not getting prices: {success:.0f}% of estimates succeeded in the "
+                        f"last {_span(s.estimate_success_window)} (threshold: {s.estimate_success_percent:g}%)"))
         self._send_all(messages)
 
     @_never_raises
@@ -196,12 +236,14 @@ class Monitor:
         """One call of the price model: ok=True if it returned an estimate, False if it failed."""
         s = self.settings
         self._record_rate("price-model", self._predictions, ok, s.model_min_predictions, s.model_error_percent,
-                          "[ALERT] Price model is failing ({percent:.0f}% errors)")
+                          "[ALERT] Price model is failing ({percent:.0f}% errors; threshold: "
+                          f"{s.model_error_percent:g}%)")
 
     @_never_raises
     def record_model_load_failure(self) -> None:
         """The price model could not be loaded: alert at once (no prediction can succeed)."""
-        self._send_all([("price-model-load", "[ALERT] Price model is failing (100% errors): "
+        self._send_all([("price-model-load", "[ALERT] Price model is failing (100% errors; threshold: "
+                                             f"{self.settings.model_error_percent:g}%): "
                                              "the model could not be loaded")])
 
     @_never_raises
@@ -209,7 +251,8 @@ class Monitor:
         """One request to the LLM explanation service (FR-05): ok=False if it failed or timed out."""
         s = self.settings
         self._record_rate("ai-explanations", self._llm_results, ok, s.llm_min_requests, s.llm_error_percent,
-                          "[WARNING] AI explanation service is failing ({percent:.0f}% errors)")
+                          "[WARNING] AI explanation service is failing ({percent:.0f}% errors; threshold: "
+                          f"{s.llm_error_percent:g}%)")
 
     @_never_raises
     def record_db_error(self, exc: BaseException) -> None:
@@ -218,7 +261,7 @@ class Monitor:
         if isinstance(exc, sqlite3.IntegrityError):
             return
         detail = f"{type(exc).__name__}: {str(exc).strip()}"[:alerts.MAX_ERROR_CHARS]
-        self._send_all([("database", f"[ALERT] Cannot connect to the database\n{detail}")])
+        self._send_all([("database", f"[ALERT] Cannot connect to the database (threshold: any error)\n{detail}")])
 
     @_never_raises
     def record_failed_login(self, account_id: Optional[str], email: str) -> None:
@@ -242,7 +285,8 @@ class Monitor:
             window.add(now)
             count = len(window.values(now))
             message = self._incident(f"failed-logins:{key}", count >= s.failed_logins,
-                                     f"[ALERT] Possible password attack on {who}")
+                                     f"[ALERT] Possible password attack on {who}: {count} failed logins "
+                                     f"in {_span(s.failed_login_window)} (threshold: {s.failed_logins})")
         self._send_all([message])
 
     def stats(self) -> dict:
@@ -254,6 +298,8 @@ class Monitor:
                     "estimateTimes": self._estimate_times.values(now),
                     "predictions": len(predictions), "failedPredictions": int(sum(predictions)),
                     "llmRequests": len(llm), "failedLlmRequests": int(sum(llm)),
+                    "estimateResults": len(self._estimate_results.values(now)),
+                    "successfulEstimates": int(sum(self._estimate_results.values(now))),
                     "activeRules": sorted(self._active)}
 
     # ----------------------------------------------------------- helpers ----

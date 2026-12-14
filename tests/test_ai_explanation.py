@@ -184,7 +184,7 @@ def test_ten_failures_send_the_ai_explanation_warning(telegram):
     for i in range(10):
         explainer.explain(result(price=100 + i))
     assert [p["text"].splitlines()[0] for p in telegram] == [
-        "[WARNING] AI explanation service is failing (100% errors)"]
+        "[WARNING] AI explanation service is failing (100% errors; threshold: 10%)"]
 
 
 # ----------------------------------------------------- cache and budget ----
