@@ -92,6 +92,8 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
     if (!allowed.includes(values.propertyType)) onChange("propertyType", allowed[0]);
   }
 
+  const isBaku = ["baku", "bakı", "baki", "баку"].includes(values.city.trim().toLowerCase());
+  const cities = [...new Set([...(options?.cities || []), "Baku"])];
   const id = (name) => `${idPrefix}-${name}`;
 
   return (
@@ -99,11 +101,11 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
       <fieldset className="group">
         <legend><MapPin className="icon" aria-hidden />Location</legend>
         <Field label="City" htmlFor={id("city")} error={errors.city}
-          hint={errors.city ? undefined : "One of the dataset's cities, for example London or Amsterdam."}>
+          hint={errors.city ? undefined : "Choose a city, for example London, Amsterdam or Baku."}>
           <input id={id("city")} list={id("city-list")} value={values.city} placeholder="London"
             onChange={(e) => set("city")(e.target.value)} />
           <datalist id={id("city-list")}>
-            {(options?.cities || []).map((c) => <option key={c} value={c} />)}
+            {cities.map((c) => <option key={c} value={c} />)}
           </datalist>
         </Field>
       </fieldset>
@@ -125,16 +127,16 @@ export default function FeatureFields({ idPrefix, values, onChange, errors = {},
 
       <div className="grid-2">
         <Field label="Accommodates (guests)" error={errors.accommodates}>
-          <Stepper label="guests" value={values.accommodates} min={1} max={16} onChange={set("accommodates")} />
+          <Stepper label="guests" value={values.accommodates} min={1} max={isBaku ? 12 : 16} onChange={set("accommodates")} />
         </Field>
         <Field label="Bedrooms" error={errors.bedrooms}>
-          <Stepper label="bedrooms" value={values.bedrooms} min={0} max={50} onChange={set("bedrooms")} />
+          <Stepper label="bedrooms" value={values.bedrooms} min={0} max={isBaku ? 5 : 50} onChange={set("bedrooms")} />
         </Field>
         <Field label="Beds" error={errors.beds}>
-          <Stepper label="beds" value={values.beds} min={0} max={121} onChange={set("beds")} />
+          <Stepper label="beds" value={values.beds} min={isBaku ? 1 : 0} max={isBaku ? 10 : 121} onChange={set("beds")} />
         </Field>
         <Field label="Bathrooms" error={errors.bathrooms}>
-          <Stepper label="bathrooms" value={values.bathrooms} min={0} max={50} step={0.5} onChange={set("bathrooms")} />
+          <Stepper label="bathrooms" value={values.bathrooms} min={isBaku ? 0.5 : 0} max={isBaku ? 3 : 50} step={0.5} onChange={set("bathrooms")} />
         </Field>
       </div>
       </fieldset>

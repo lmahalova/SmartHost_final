@@ -43,7 +43,7 @@ def test_estimate_uses_model_alone_without_market_data(client):
 
 
 def test_unknown_city_is_still_a_validation_error(client):
-    r = client.post("/api/v1/estimates", json={**LONDON, "city": "Baku"}, headers=HOST_A)
+    r = client.post("/api/v1/estimates", json={**LONDON, "city": "Gabala"}, headers=HOST_A)
     assert r.status_code == 400
 
 

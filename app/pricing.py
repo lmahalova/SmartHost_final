@@ -185,6 +185,9 @@ def _money(x: float) -> float:
 
 def estimate(features: dict) -> dict:
     """Estimate the nightly price for validated `features` (see validate_estimate_input)."""
+    from .baku import is_baku, estimate_baku
+    if is_baku(features["city"]):
+        return estimate_baku(features)
     season = features.get("season") or DEFAULT_SEASON
     multiplier = SEASONS[season]
     model_value = _model_value(features)
@@ -319,7 +322,7 @@ def form_options() -> dict:
         "roomTypes": list(ROOM_TYPES),
         "amenities": [{"value": a, "label": a} for a in AMENITIES],
         "seasons": list(SEASONS),
-        "cities": list(CITIES),
+        "cities": list(CITIES) + (["Baku"] if "Baku" not in CITIES else []),
         "datasetCities": list(CITIES),
         "propertyTypesByRoom": PROPERTY_TYPES_BY_ROOM,
         "currency": CURRENCY,
